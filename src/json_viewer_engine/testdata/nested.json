@@ -1,0 +1,10 @@
+{
+  "store": {
+    "name": "market",
+    "location": "London"
+  },
+  "items": [
+    {"sku": "A1", "qty": 10},
+    {"sku": "B2", "qty": 5}
+  ]
+}
