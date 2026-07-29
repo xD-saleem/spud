@@ -57,3 +57,54 @@ impl JsonViewerEngine {
         self.mmap.as_ref().map_or(0, |m| m.len() as u64)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Write;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    #[test]
+    fn load_valid_file() {
+        let mut engine = JsonViewerEngine::new();
+
+        let result = engine.load_file("src/json_viewer_engine/testdata/array.json");
+
+        // assert!(result;
+        // assert_eq!(result.unwrap_err(), "JsonEngine: File is empty");
+
+        assert!(engine.data().is_some());
+
+        // assert_eq!(engine.data().unwrap(), br#"{"name":"Alice"}"#);
+        // assert_eq!(engine.file_size(), br#"{"name":"Alice"}"#.len() as u64);
+
+        // Ok(());
+    }
+
+    // #[test]
+    // fn load_empty_file_fails() {
+    //     let mut path = std::env::temp_dir();
+    //     path.push("jsonviewer_empty.json");
+    //
+    //     File::create(&path).unwrap();
+    //
+    //     let mut engine = JsonViewerEngine::new();
+    //
+    //     let result = engine.load_file(path.to_str().unwrap());
+    //
+    //     assert!(result.is_err());
+    //     assert_eq!(result.unwrap_err(), "JsonEngine: File is empty");
+    //
+    //     remove_file(path).unwrap();
+    // }
+    //
+    // #[test]
+    // fn close_file_clears_state() {
+    //     let mut engine = JsonViewerEngine::new();
+    //
+    //     engine.close_file();
+    //
+    //     assert!(engine.data().is_none());
+    //     assert_eq!(engine.file_size(), 0);
+    // }
+}
