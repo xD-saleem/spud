@@ -75,6 +75,8 @@ mod tests {
 
         assert!(engine.data().is_some());
 
+        assert!(engine.file_size() == 42);
+
         // assert_eq!(engine.data().unwrap(), br#"{"name":"Alice"}"#);
         // assert_eq!(engine.file_size(), br#"{"name":"Alice"}"#.len() as u64);
 
