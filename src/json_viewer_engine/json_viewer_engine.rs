@@ -61,52 +61,114 @@ impl JsonViewerEngine {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::io::Write;
-    use std::time::{SystemTime, UNIX_EPOCH};
 
     #[test]
-    fn load_valid_file() {
+    fn parse_array() {
         let mut engine = JsonViewerEngine::new();
 
         let result = engine.load_file("src/json_viewer_engine/testdata/array.json");
-
-        // assert!(result;
-        // assert_eq!(result.unwrap_err(), "JsonEngine: File is empty");
+        assert!(result.is_ok(), "load_file failed: {:?}", result.err());
 
         assert!(engine.data().is_some());
-
         assert!(engine.file_size() == 42);
-
-        // assert_eq!(engine.data().unwrap(), br#"{"name":"Alice"}"#);
-        // assert_eq!(engine.file_size(), br#"{"name":"Alice"}"#.len() as u64);
-
-        // Ok(());
     }
 
-    // #[test]
-    // fn load_empty_file_fails() {
-    //     let mut path = std::env::temp_dir();
-    //     path.push("jsonviewer_empty.json");
-    //
-    //     File::create(&path).unwrap();
-    //
-    //     let mut engine = JsonViewerEngine::new();
-    //
-    //     let result = engine.load_file(path.to_str().unwrap());
-    //
-    //     assert!(result.is_err());
-    //     assert_eq!(result.unwrap_err(), "JsonEngine: File is empty");
-    //
-    //     remove_file(path).unwrap();
-    // }
-    //
-    // #[test]
-    // fn close_file_clears_state() {
-    //     let mut engine = JsonViewerEngine::new();
-    //
-    //     engine.close_file();
-    //
-    //     assert!(engine.data().is_none());
-    //     assert_eq!(engine.file_size(), 0);
-    // }
+    #[test]
+    fn parse_deep_nest() {
+        let mut engine = JsonViewerEngine::new();
+
+        let result = engine.load_file("src/json_viewer_engine/testdata/deepNest.json");
+        assert!(result.is_ok(), "load_file failed: {:?}", result.err());
+
+        assert!(engine.data().is_some());
+        assert!(engine.file_size() == 258);
+    }
+
+    #[test]
+    fn parse_empty_array() {
+        let mut engine = JsonViewerEngine::new();
+
+        let result = engine.load_file("src/json_viewer_engine/testdata/emptyArray.json");
+        assert!(result.is_ok(), "load_file failed: {:?}", result.err());
+
+        assert!(engine.data().is_some());
+        assert!(engine.file_size() == 3);
+    }
+
+    #[test]
+    fn parse_empty_obj() {
+        let mut engine = JsonViewerEngine::new();
+
+        let result = engine.load_file("src/json_viewer_engine/testdata/emptyObj.json");
+        assert!(result.is_ok(), "load_file failed: {:?}", result.err());
+
+        assert!(engine.data().is_some());
+        assert!(engine.file_size() == 3);
+    }
+
+    #[test]
+    fn parse_escape_quotes() {
+        let mut engine = JsonViewerEngine::new();
+
+        let result = engine.load_file("src/json_viewer_engine/testdata/escapedQuotes.json");
+        assert!(result.is_ok(), "load_file failed: {:?}", result.err());
+
+        assert!(engine.data().is_some());
+        assert!(engine.file_size() == 94);
+    }
+
+    #[test]
+    fn parse_large_mixed_array() {
+        let mut engine = JsonViewerEngine::new();
+
+        let result = engine.load_file("src/json_viewer_engine/testdata/largeMixedArray.json");
+        assert!(result.is_ok(), "load_file failed: {:?}", result.err());
+
+        assert!(engine.data().is_some());
+        assert!(engine.file_size() == 69);
+    }
+
+    #[test]
+    fn parse_nested() {
+        let mut engine = JsonViewerEngine::new();
+
+        let result = engine.load_file("src/json_viewer_engine/testdata/nested.json");
+        assert!(result.is_ok(), "load_file failed: {:?}", result.err());
+
+        assert!(engine.data().is_some());
+        assert!(engine.file_size() == 144);
+    }
+
+    #[test]
+    fn parse_obj() {
+        let mut engine = JsonViewerEngine::new();
+
+        let result = engine.load_file("src/json_viewer_engine/testdata/obj.json");
+        assert!(result.is_ok(), "load_file failed: {:?}", result.err());
+
+        assert!(engine.data().is_some());
+        assert!(engine.file_size() == 50);
+    }
+
+    #[test]
+    fn parse_strings_with_comma() {
+        let mut engine = JsonViewerEngine::new();
+
+        let result = engine.load_file("src/json_viewer_engine/testdata/stringsWithComma.json");
+        assert!(result.is_ok(), "load_file failed: {:?}", result.err());
+
+        assert!(engine.data().is_some());
+        assert!(engine.file_size() == 102);
+    }
+
+    #[test]
+    fn parse_very_nested() {
+        let mut engine = JsonViewerEngine::new();
+
+        let result = engine.load_file("src/json_viewer_engine/testdata/veryNested.json");
+        assert!(result.is_ok(), "load_file failed: {:?}", result.err());
+
+        assert!(engine.data().is_some());
+        assert!(engine.file_size() == 2429);
+    }
 }
