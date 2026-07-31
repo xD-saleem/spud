@@ -1,0 +1,20 @@
+[
+  {
+    "user": {
+      "id": 10,
+      "profile": {
+        "name": "Alice",
+        "tags": ["admin", "editor"]
+      }
+    }
+  },
+  {
+    "user": {
+      "id": 11,
+      "profile": {
+        "name": "Bob",
+        "tags": ["viewer"]
+      }
+    }
+  }
+]

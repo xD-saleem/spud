@@ -1,0 +1,81 @@
+{
+  "universe": {
+    "galaxies": [
+      {
+        "name": "Milky Way",
+        "systems": [
+          {
+            "name": "Solar System",
+            "star": {
+              "name": "Sun",
+              "planets": [
+                {
+                  "name": "Earth",
+                  "continents": [
+                    {
+                      "name": "Europe",
+                      "countries": [
+                        {
+                          "name": "UK",
+                          "cities": [
+                            {
+                              "name": "London",
+                              "details": {
+                                "population": 9000000,
+                                "coordinates": {
+                                  "lat": 51.5074,
+                                  "lng": -0.1278
+                                },
+                                "landmarks": [
+                                  {
+                                    "name": "Big Ben",
+                                    "metadata": {
+                                      "type": "clock tower",
+                                      "visited": true
+                                    }
+                                  },
+                                  {
+                                    "name": "Tower Bridge",
+                                    "metadata": {
+                                      "type": "bridge",
+                                      "visited": false
+                                    }
+                                  }
+                                ]
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ],
+    "metadata": {
+      "created_at": "2026-04-19T12:00:00Z",
+      "version": 1,
+      "flags": {
+        "active": true,
+        "archived": false,
+        "experimental": {
+          "featureA": {
+            "enabled": true,
+            "config": {
+              "threshold": 0.75,
+              "modes": ["auto", "manual"],
+              "history": [
+                { "timestamp": "2026-01-01", "value": 0.5 },
+                { "timestamp": "2026-02-01", "value": 0.65 }
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}

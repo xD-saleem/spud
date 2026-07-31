@@ -1,0 +1,10 @@
+[package]
+name = "spud"
+version = "0.1.0"
+description = "Fast Json Viewer init"
+authors = ["slim <saleemadat@gmail.com>"]
+license = "MIT"
+edition = "2024"
+
+[dependencies]
+memmap2 = "0.9"
