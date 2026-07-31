@@ -2,7 +2,7 @@
 
 ## License
 
-Copyright (c) slim <saleemadat@gmail.com>
+Copyright (c) slim
 
 This project is licensed under the MIT license ([LICENSE] or <http://opensource.org/licenses/MIT>)
 
