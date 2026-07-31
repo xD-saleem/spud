@@ -1,10 +1,11 @@
-use std::fs::File;
+use std::{fs::File, vec};
 
 use memmap2::Mmap;
 
 pub struct JsonViewerEngine {
     file_path: Option<String>,
     mmap: Option<Mmap>,
+    filesize: i64,
 }
 
 impl JsonViewerEngine {
@@ -12,6 +13,7 @@ impl JsonViewerEngine {
         Self {
             file_path: None,
             mmap: None,
+            filesize: 0,
         }
     }
 
@@ -55,6 +57,18 @@ impl JsonViewerEngine {
 
     pub fn file_size(&self) -> u64 {
         self.mmap.as_ref().map_or(0, |m| m.len() as u64)
+    }
+
+    pub fn discover_roots(&mut self) -> Result<Vec<i32>, String> {
+        let mmap = match &self.mmap {
+            Some(m) => m,
+            None => return Ok(()),
+        };
+
+        if self.file_size() == 0 {
+            return Ok(());
+        }
+        Ok(vec![1, 2, 344])
     }
 }
 
