@@ -8,9 +8,16 @@ fn main() -> Result<(), String> {
 
     engine.load_file("test.json")?;
 
+    let res: Result<Vec<types::types::JsonNode>, String> = engine.discover_roots();
+
+    let nodes = res?;
+
     println!(
         "File loaded successfully! Size: {} bytes",
         engine.file_size()
     );
+
+    println!("Discovered {} root node(s)", nodes.len());
+
     Ok(())
 }
