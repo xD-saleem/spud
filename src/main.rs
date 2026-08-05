@@ -6,7 +6,7 @@ use json_viewer_engine::JsonViewerEngine;
 fn main() -> Result<(), String> {
     let mut engine = JsonViewerEngine::new();
 
-    engine.load_file("test.json")?;
+    engine.load_file("massive_data.json")?;
 
     let res: Result<Vec<types::types::JsonNode>, String> = engine.discover_roots();
 
