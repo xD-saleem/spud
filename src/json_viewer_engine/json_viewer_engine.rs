@@ -96,14 +96,39 @@ impl JsonViewerEngine {
             ));
         }
 
-        match data[begin] {
+        match unsafe { *data.get_unchecked(begin) } {
             b'{' => Ok(discover_object_children(data, begin, end, child_depth)),
+
             b'[' => Ok(discover_array_children(data, begin, end, child_depth)),
+
             _ => Ok(Vec::new()),
         }
     }
 }
 
+#[inline(always)]
+fn skip_string(data: &[u8], mut i: usize, end: usize) -> usize {
+    i += 1;
+
+    while i <= end {
+        let c = unsafe { *data.get_unchecked(i) };
+
+        if c == b'"' {
+            return i;
+        }
+
+        if c == b'\\' {
+            i += 2;
+            continue;
+        }
+
+        i += 1;
+    }
+
+    end
+}
+
+#[inline(always)]
 fn discover_object_children(
     data: &[u8],
     begin: usize,
@@ -112,9 +137,9 @@ fn discover_object_children(
 ) -> Vec<types::JsonNode> {
     let mut nodes = Vec::with_capacity(64);
 
+    let ptr = data.as_ptr();
+
     let mut depth: u8 = 0;
-    let mut in_string = false;
-    let mut escape = false;
 
     let mut key_start = 0usize;
     let mut key_end = 0usize;
@@ -125,48 +150,36 @@ fn discover_object_children(
     let mut i = begin;
 
     while i <= end {
-        let c = unsafe { *data.get_unchecked(i) };
-
-        if in_string {
-            if escape {
-                escape = false;
-            } else if c == b'\\' {
-                escape = true;
-            } else if c == b'"' {
-                in_string = false;
-
-                if depth == 1 && key_end == 0 {
-                    key_end = i - 1;
-                }
-            }
-
-            i += 1;
-            continue;
-        }
+        let c = unsafe { *ptr.add(i) };
 
         match c {
             b'"' => {
-                in_string = true;
+                let string_end = skip_string(data, i, end);
 
                 if depth == 1 && !have_value {
                     key_start = i + 1;
-                    key_end = 0;
+                    key_end = string_end - 1;
                 }
+
+                i = string_end;
             }
 
             b':' => {
                 let mut j = i + 1;
 
                 while j <= end {
-                    let x = unsafe { *data.get_unchecked(j) };
+                    let x = unsafe { *ptr.add(j) };
+
                     if !is_json_whitespace(x) {
                         break;
                     }
+
                     j += 1;
                 }
 
                 value_start = j;
                 have_value = true;
+
                 i = j;
                 continue;
             }
@@ -246,6 +259,7 @@ fn discover_object_children(
     nodes
 }
 
+#[inline(always)]
 fn discover_array_children(
     data: &[u8],
     begin: usize,
@@ -254,41 +268,30 @@ fn discover_array_children(
 ) -> Vec<types::JsonNode> {
     let mut nodes = Vec::with_capacity(64);
 
+    let ptr = data.as_ptr();
+
     let mut depth: u8 = 0;
-    let mut in_string = false;
-    let mut escape = false;
 
     let mut value_start = 0usize;
     let mut have_value = false;
 
-    let mut array_index = 0i32;
+    let mut array_index: i32 = 0;
 
     let mut i = begin;
 
     while i <= end {
-        let c = unsafe { *data.get_unchecked(i) };
-
-        if in_string {
-            if escape {
-                escape = false;
-            } else if c == b'\\' {
-                escape = true;
-            } else if c == b'"' {
-                in_string = false;
-            }
-
-            i += 1;
-            continue;
-        }
+        let c = unsafe { *ptr.add(i) };
 
         match c {
             b'"' => {
-                in_string = true;
+                let string_end = skip_string(data, i, end);
 
                 if depth == 1 && !have_value {
                     value_start = i;
                     have_value = true;
                 }
+
+                i = string_end;
             }
 
             b'{' | b'[' => {
@@ -302,7 +305,14 @@ fn discover_array_children(
 
             b'}' | b']' => {
                 if depth == 2 && have_value {
-                    push_array_complex_node(&mut nodes, value_start, i, child_depth, array_index);
+                    push_array_complex_node(
+                        &mut nodes,
+                        data,
+                        value_start,
+                        i,
+                        child_depth,
+                        array_index,
+                    );
 
                     array_index += 1;
                     have_value = false;
@@ -355,6 +365,7 @@ fn discover_array_children(
     nodes
 }
 
+#[inline(always)]
 fn push_complex_node(
     nodes: &mut Vec<types::JsonNode>,
     data: &[u8],
@@ -367,11 +378,15 @@ fn push_complex_node(
     nodes.push(types::JsonNode {
         start: start as u32,
         end: end as u32,
+
         key_start: key_start as u32,
         key_end: key_end as u32,
+
         depth,
+
         array_index: -1,
-        node_type: if data[start] == b'{' {
+
+        node_type: if unsafe { *data.get_unchecked(start) } == b'{' {
             types::NodeType::Object
         } else {
             types::NodeType::Array
@@ -379,6 +394,7 @@ fn push_complex_node(
     });
 }
 
+#[inline(always)]
 fn push_value_node(
     nodes: &mut Vec<types::JsonNode>,
     data: &[u8],
@@ -388,23 +404,29 @@ fn push_value_node(
     key_end: usize,
     depth: u16,
 ) {
-    while end > start && is_json_whitespace(data[end]) {
+    while end > start && is_json_whitespace(unsafe { *data.get_unchecked(end) }) {
         end -= 1;
     }
 
     nodes.push(types::JsonNode {
         start: start as u32,
         end: end as u32,
+
         key_start: key_start as u32,
         key_end: key_end as u32,
+
         depth,
+
         array_index: -1,
+
         node_type: types::NodeType::Value,
     });
 }
 
+#[inline(always)]
 fn push_array_complex_node(
     nodes: &mut Vec<types::JsonNode>,
+    data: &[u8],
     start: usize,
     end: usize,
     depth: u16,
@@ -413,13 +435,23 @@ fn push_array_complex_node(
     nodes.push(types::JsonNode {
         start: start as u32,
         end: end as u32,
+
         key_start: 0,
         key_end: 0,
+
         depth,
+
         array_index: index,
-        node_type: types::NodeType::Object,
+
+        node_type: if unsafe { *data.get_unchecked(start) } == b'{' {
+            types::NodeType::Object
+        } else {
+            types::NodeType::Array
+        },
     });
 }
+
+#[inline(always)]
 fn push_array_value_node(
     nodes: &mut Vec<types::JsonNode>,
     data: &[u8],
@@ -428,22 +460,28 @@ fn push_array_value_node(
     depth: u16,
     index: i32,
 ) {
-    while end > start && is_json_whitespace(data[end]) {
+    while end > start && is_json_whitespace(unsafe { *data.get_unchecked(end) }) {
         end -= 1;
     }
 
     nodes.push(types::JsonNode {
         start: start as u32,
         end: end as u32,
+
         key_start: 0,
         key_end: 0,
+
         depth,
+
         array_index: index,
+
         node_type: types::NodeType::Value,
     });
 }
+
+#[inline(always)]
 fn is_json_whitespace(c: u8) -> bool {
-    matches!(c, b' ' | b'\n' | b'\r' | b'\t')
+    c == b' ' || c == b'\n' || c == b'\r' || c == b'\t'
 }
 #[cfg(test)]
 mod tests {
