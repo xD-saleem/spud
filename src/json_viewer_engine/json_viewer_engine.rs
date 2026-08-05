@@ -113,6 +113,7 @@ fn skip_string(data: &[u8], mut i: usize, end: usize) -> usize {
     while i <= end {
         let c = unsafe { *data.get_unchecked(i) };
 
+        //TODO: use memchr in the future.
         if c == b'"' {
             return i;
         }
