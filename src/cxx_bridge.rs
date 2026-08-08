@@ -11,7 +11,6 @@ pub mod qobject {
         #[qproperty(QString, message)]
         type HelloWorld = super::HelloWorldRust;
 
-        // FIX: Explicitly name the generated C++ QObject wrapper class here
         #[qinvokable]
         fn change_message(self: Pin<&mut HelloWorld>);
     }
@@ -19,7 +18,7 @@ pub mod qobject {
 
 use std::pin::Pin;
 
-// Your underlying Rust data state structure
+// underlying Rust data state structure
 #[derive(Default)]
 pub struct HelloWorldRust {
     pub message: cxx_qt_lib::QString,
