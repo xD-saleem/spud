@@ -27,16 +27,12 @@ mod cxx_bridge;
 use cxx_qt_lib::{QGuiApplication, QQmlApplicationEngine, QUrl};
 
 fn main() {
-    // 1. Initialize the native GUI Toolkit application instance
     let mut app = QGuiApplication::new();
 
-    // 2. Spin up the QML Engine
     let mut engine = QQmlApplicationEngine::new();
 
-    // 3. Load your layout interface file
     engine.as_mut().unwrap().load(&QUrl::from("src/main.qml"));
 
-    // 4. Fire up the native application execution event loop
     if let Some(app) = app.as_mut() {
         app.exec();
     }
