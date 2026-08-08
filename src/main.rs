@@ -22,24 +22,22 @@ mod types;
 //     Ok(())
 // }
 
-mod cxx_qt_bridge;
+mod cxx_bridge;
 
-use cxx_qt_lib::QGuiApplication;
-use cxx_qt_lib::QQmlApplicationEngine;
+use cxx_qt_lib::{QGuiApplication, QQmlApplicationEngine, QUrl};
 
 fn main() {
-    println!("Hello");
-    // let mut app = QGuiApplication::new();
-    //
-    // let mut engine = QQmlApplicationEngine::new();
-    //
-    // let backend = cxx_qt_bridge::ffi::MyObject::new();
-    //
-    // engine
-    //     .root_context()
-    //     .set_context_property("backend", backend);
-    //
-    // engine.load("qrc:/Main.qml");
-    //
-    // app.exec();
+    // 1. Initialize the native GUI Toolkit application instance
+    let mut app = QGuiApplication::new();
+
+    // 2. Spin up the QML Engine
+    let mut engine = QQmlApplicationEngine::new();
+
+    // 3. Load your layout interface file
+    engine.as_mut().unwrap().load(&QUrl::from("src/main.qml"));
+
+    // 4. Fire up the native application execution event loop
+    if let Some(app) = app.as_mut() {
+        app.exec();
+    }
 }
