@@ -105,26 +105,40 @@ impl JsonViewerEngine {
         }
     }
 
-    fn key(&self, node: &types::JsonNode) -> &[u8] {
+    fn key(&self, node: &types::JsonNode) -> &str {
         let Some(data) = self.mmap.as_ref() else {
-            return &[];
+            return "";
         };
 
-        if node.key_end < node.key_start {
-            return &[];
+        let start = node.key_start as usize;
+        let end = node.key_end as usize;
+
+        if end < start || end >= data.len() {
+            return "";
         }
 
-        &data[node.key_start as usize..=node.key_end as usize]
+        let bytes = &data[start..=end];
+
+        std::str::from_utf8(bytes).unwrap_or("")
+    }
+
+    fn value(&self, node: &types::JsonNode) -> &str {
+        let Some(data) = self.mmap.as_ref() else {
+            return "";
+        };
+
+        let start = node.start as usize;
+        let end = node.end as usize;
+
+        if end < start || end >= data.len() {
+            return "";
+        }
+
+        let bytes = &data[start..=end];
+
+        std::str::from_utf8(bytes).unwrap_or("")
     }
 }
-
-// std::string_view JsonParserEngine::key(const JsonNode &node) const {
-//   if (!m_data || node.keyEnd < node.keyStart)
-//     return {};
-//
-//   return {m_data + node.keyStart,
-//           static_cast<size_t>(node.keyEnd - node.keyStart + 1)};
-// }
 
 #[inline(always)]
 fn skip_string(data: &[u8], mut i: usize, end: usize) -> usize {
@@ -432,14 +446,10 @@ fn push_value_node(
     nodes.push(types::JsonNode {
         start: start as u32,
         end: end as u32,
-
         key_start: key_start as u32,
         key_end: key_end as u32,
-
         depth,
-
         array_index: -1,
-
         node_type: types::NodeType::Value,
     });
 }
@@ -663,7 +673,15 @@ mod tests {
 
         let roots = engine.discover_roots().unwrap();
         assert_eq!(roots.len(), 1);
-        //TODO finish
+
+        let universe_node = &roots[0];
+
+        let universe_key = engine.key(&universe_node);
+        assert_eq!(universe_key, "universe");
+
+        let universe_value = engine.value(&universe_node);
+        //TODO
+        // assert_eq!(universe_value, "universe");
 
         engine.close_file();
     }
