@@ -704,18 +704,10 @@ mod tests {
 
         let roots = engine.discover_roots().unwrap();
         assert_eq!(roots.len(), 1);
-        for root in &roots {
-            println!(
-                "root: key={}, type={:?}, start={}, end={}, depth={}",
-                engine.key(root),
-                root.node_type,
-                root.start,
-                root.end,
-                root.depth
-            );
-        }
 
         let universe_node = &roots[0];
+        assert_eq!(universe_node.node_type, types::NodeType::Object);
+        assert_eq!(universe_node.array_index, -1);
 
         let universe_key = engine.key(universe_node);
         assert_eq!(universe_key, "universe");
