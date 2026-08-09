@@ -27,12 +27,11 @@ impl JsonViewerEngine {
     }
 
     pub fn load_file(&mut self, file_path: &str) -> Result<(), String> {
-        std::print!("{}", file_path);
+        std::print!("loading {}", file_path);
         self.close_file();
-        let path: &str = file_path.as_ref();
 
         //TODO avoid unwrap;
-        let file = File::open(path).unwrap();
+        let file = File::open(file_path).unwrap();
 
         let metadata = file
             .metadata()
