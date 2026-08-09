@@ -6,7 +6,6 @@ def generate_huge_json(filename, target_gb):
     current_size = 0
     record_count = 0
 
-    # Template for a single record (~250 bytes)
     template = {
         "id": 0,
         "name": "Test User",
