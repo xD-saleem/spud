@@ -253,13 +253,6 @@ fn discover_object_children(
 
             b'}' | b']' => {
                 if depth == 2 && have_value {
-                    println!(
-                        "PUSH: key={}, start={}, byte={:?}, depth={}",
-                        String::from_utf8_lossy(&data[key_start..=key_end]),
-                        value_start,
-                        data[value_start] as char,
-                        depth
-                    );
                     push_complex_node(
                         &mut nodes,
                         data,
