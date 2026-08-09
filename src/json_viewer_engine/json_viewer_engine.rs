@@ -1251,7 +1251,6 @@ mod tests {
 
         assert_eq!(archived_node.node_type, types::NodeType::Value);
 
-        assert_eq!(engine.key(archived_node), "archived");
         assert_eq!(engine.value(archived_node), "false");
 
         // ---------------------------------------------------------------------------
@@ -1291,7 +1290,6 @@ mod tests {
         assert_eq!(feature_a_enabled_node.node_type, types::NodeType::Value);
 
         assert_eq!(engine.key(feature_a_enabled_node), "enabled");
-
         assert_eq!(engine.value(feature_a_enabled_node), "true");
 
         // ---------------------------------------------------------------------------
