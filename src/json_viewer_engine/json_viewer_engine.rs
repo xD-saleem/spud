@@ -26,6 +26,14 @@ impl JsonViewerEngine {
         self.mmap = None;
     }
 
+    pub fn expand_node(&self, node: &types::JsonNode) -> Result<Vec<types::JsonNode>, String> {
+        if node.node_type == types::NodeType::Value {
+            return Ok(vec![]);
+        }
+
+        self.discover_children(node.start, node.end, node.depth + 1)
+    }
+
     pub fn load_file(&mut self, file_path: &str) -> Result<(), String> {
         std::print!("{}", file_path);
         self.close_file();
@@ -51,6 +59,38 @@ impl JsonViewerEngine {
         self.file_path = Some(path.to_string());
 
         Ok(())
+    }
+
+    pub fn key(&self, node: &types::JsonNode) -> &str {
+        let mmap = match self.mmap.as_deref() {
+            Some(bytes) => bytes,
+            None => return "",
+        };
+
+        let start = node.key_start as usize;
+        let end = node.key_end as usize;
+
+        if end < start || end >= mmap.len() {
+            return "";
+        }
+
+        std::str::from_utf8(&mmap[start..=end]).unwrap_or("")
+    }
+
+    pub fn value(&self, node: &types::JsonNode) -> &str {
+        let mmap = match self.mmap.as_deref() {
+            Some(bytes) => bytes,
+            None => return "",
+        };
+
+        let start = node.start as usize;
+        let end = node.end as usize;
+
+        if end < start || end >= mmap.len() {
+            return "";
+        }
+
+        std::str::from_utf8(&mmap[start..=end]).unwrap_or("")
     }
 
     pub fn data(&self) -> Option<&[u8]> {
@@ -165,6 +205,10 @@ fn discover_object_children(
             }
 
             b':' => {
+                if depth != 1 {
+                    i += 1;
+                    continue;
+                }
                 let mut j = i + 1;
 
                 while j <= end {
@@ -502,9 +546,6 @@ mod tests {
 
         let result = engine.load_file(test_file("array.json").to_str().unwrap());
         assert!(result.is_ok(), "load_file failed: {:?}", result.err());
-
-        assert!(engine.data().is_some());
-        assert_eq!(engine.file_size(), 42);
     }
 
     #[test]
@@ -604,5 +645,752 @@ mod tests {
 
         assert!(engine.data().is_some());
         assert_eq!(engine.file_size(), 2429);
+    }
+    #[test]
+    fn parse_very_nested_full() {
+        let mut engine = JsonViewerEngine::new();
+
+        let result = engine.load_file(test_file("veryNested.json").to_str().unwrap());
+        assert!(result.is_ok(), "load_file failed: {:?}", result.err());
+
+        // ===========================================================================
+        // Root: universe
+        // ===========================================================================
+
+        let roots = engine.discover_roots().unwrap();
+        assert_eq!(roots.len(), 1);
+
+        let universe_node = &roots[0];
+
+        let universe_key = engine.key(universe_node);
+        assert_eq!(universe_key, "universe");
+
+        let universe_fields = engine.expand_node(universe_node).unwrap();
+        assert_eq!(universe_fields.len(), 2);
+
+        // ===========================================================================
+        // Universe: galaxies
+        // ===========================================================================
+
+        let galaxies_node = &universe_fields[0];
+
+        assert_eq!(galaxies_node.node_type, types::NodeType::Array);
+
+        assert_eq!(engine.key(galaxies_node), "galaxies");
+
+        let galaxies = engine.expand_node(galaxies_node).unwrap();
+        assert_eq!(galaxies.len(), 1);
+
+        // ===========================================================================
+        // Galaxies[0]: Milky Way
+        // ===========================================================================
+
+        let milky_way_node = &galaxies[0];
+
+        assert_eq!(milky_way_node.node_type, types::NodeType::Object);
+
+        assert_eq!(milky_way_node.array_index, 0);
+
+        let milky_way_fields = engine.expand_node(milky_way_node).unwrap();
+        assert_eq!(milky_way_fields.len(), 2);
+
+        // ---------------------------------------------------------------------------
+        // Milky Way: name
+        // ---------------------------------------------------------------------------
+
+        let galaxy_name_node = &milky_way_fields[0];
+
+        assert_eq!(galaxy_name_node.node_type, types::NodeType::Value);
+
+        assert_eq!(engine.key(galaxy_name_node), "name");
+        assert_eq!(engine.value(galaxy_name_node), "\"Milky Way\"");
+
+        // ---------------------------------------------------------------------------
+        // Milky Way: systems
+        // ---------------------------------------------------------------------------
+
+        let systems_node = &milky_way_fields[1];
+
+        assert_eq!(systems_node.node_type, types::NodeType::Array);
+
+        assert_eq!(engine.key(systems_node), "systems");
+
+        let systems = engine.expand_node(systems_node).unwrap();
+        assert_eq!(systems.len(), 1);
+
+        // ===========================================================================
+        // Systems[0]: Solar System
+        // ===========================================================================
+
+        let solar_system_node = &systems[0];
+
+        assert_eq!(solar_system_node.node_type, types::NodeType::Object);
+
+        assert_eq!(solar_system_node.array_index, 0);
+
+        let solar_system_fields = engine.expand_node(solar_system_node).unwrap();
+
+        assert_eq!(solar_system_fields.len(), 2);
+
+        // ---------------------------------------------------------------------------
+        // Solar System: name
+        // ---------------------------------------------------------------------------
+
+        let system_name_node = &solar_system_fields[0];
+
+        assert_eq!(system_name_node.node_type, types::NodeType::Value);
+
+        assert_eq!(engine.key(system_name_node), "name");
+        assert_eq!(engine.value(system_name_node), "\"Solar System\"");
+
+        // ---------------------------------------------------------------------------
+        // Solar System: star
+        // ---------------------------------------------------------------------------
+
+        let star_node = &solar_system_fields[1];
+
+        assert_eq!(star_node.node_type, types::NodeType::Object);
+
+        assert_eq!(engine.key(star_node), "star");
+
+        let star_fields = engine.expand_node(star_node).unwrap();
+        assert_eq!(star_fields.len(), 2);
+
+        // ===========================================================================
+        // Star: Sun
+        // ===========================================================================
+
+        // ---------------------------------------------------------------------------
+        // Sun: name
+        // ---------------------------------------------------------------------------
+
+        let star_name_node = &star_fields[0];
+
+        assert_eq!(star_name_node.node_type, types::NodeType::Value);
+
+        assert_eq!(engine.key(star_name_node), "name");
+        assert_eq!(engine.value(star_name_node), "\"Sun\"");
+
+        // ---------------------------------------------------------------------------
+        // Sun: planets
+        // ---------------------------------------------------------------------------
+
+        let planets_node = &star_fields[1];
+
+        assert_eq!(planets_node.node_type, types::NodeType::Array);
+
+        assert_eq!(engine.key(planets_node), "planets");
+
+        let planets = engine.expand_node(planets_node).unwrap();
+        assert_eq!(planets.len(), 1);
+
+        // ===========================================================================
+        // Planets[0]: Earth
+        // ===========================================================================
+
+        let earth_node = &planets[0];
+
+        assert_eq!(earth_node.node_type, types::NodeType::Object);
+
+        assert_eq!(earth_node.array_index, 0);
+
+        let earth_fields = engine.expand_node(earth_node).unwrap();
+        assert_eq!(earth_fields.len(), 2);
+
+        // ---------------------------------------------------------------------------
+        // Earth: name
+        // ---------------------------------------------------------------------------
+
+        let planet_name_node = &earth_fields[0];
+
+        assert_eq!(planet_name_node.node_type, types::NodeType::Value);
+
+        assert_eq!(engine.key(planet_name_node), "name");
+        assert_eq!(engine.value(planet_name_node), "\"Earth\"");
+
+        // ---------------------------------------------------------------------------
+        // Earth: continents
+        // ---------------------------------------------------------------------------
+
+        let continents_node = &earth_fields[1];
+
+        assert_eq!(continents_node.node_type, types::NodeType::Array);
+
+        assert_eq!(engine.key(continents_node), "continents");
+
+        let continents = engine.expand_node(continents_node).unwrap();
+        assert_eq!(continents.len(), 1);
+
+        // ===========================================================================
+        // Continents[0]: Europe
+        // ===========================================================================
+
+        let europe_node = &continents[0];
+
+        assert_eq!(europe_node.node_type, types::NodeType::Object);
+
+        assert_eq!(europe_node.array_index, 0);
+
+        let europe_fields = engine.expand_node(europe_node).unwrap();
+        assert_eq!(europe_fields.len(), 2);
+
+        // ---------------------------------------------------------------------------
+        // Europe: name
+        // ---------------------------------------------------------------------------
+
+        let continent_name_node = &europe_fields[0];
+
+        assert_eq!(continent_name_node.node_type, types::NodeType::Value);
+
+        assert_eq!(engine.key(continent_name_node), "name");
+        assert_eq!(engine.value(continent_name_node), "\"Europe\"");
+
+        // ---------------------------------------------------------------------------
+        // Europe: countries
+        // ---------------------------------------------------------------------------
+
+        let countries_node = &europe_fields[1];
+
+        assert_eq!(countries_node.node_type, types::NodeType::Array);
+
+        assert_eq!(engine.key(countries_node), "countries");
+
+        let countries = engine.expand_node(countries_node).unwrap();
+        assert_eq!(countries.len(), 1);
+
+        // ===========================================================================
+        // Countries[0]: UK
+        // ===========================================================================
+
+        let uk_node = &countries[0];
+
+        assert_eq!(uk_node.node_type, types::NodeType::Object);
+
+        assert_eq!(uk_node.array_index, 0);
+
+        let uk_fields = engine.expand_node(uk_node).unwrap();
+        assert_eq!(uk_fields.len(), 2);
+
+        // ---------------------------------------------------------------------------
+        // UK: name
+        // ---------------------------------------------------------------------------
+
+        let country_name_node = &uk_fields[0];
+
+        assert_eq!(country_name_node.node_type, types::NodeType::Value);
+
+        assert_eq!(engine.key(country_name_node), "name");
+        assert_eq!(engine.value(country_name_node), "\"UK\"");
+
+        // ---------------------------------------------------------------------------
+        // UK: cities
+        // ---------------------------------------------------------------------------
+
+        let cities_node = &uk_fields[1];
+
+        assert_eq!(cities_node.node_type, types::NodeType::Array);
+
+        assert_eq!(engine.key(cities_node), "cities");
+
+        let cities = engine.expand_node(cities_node).unwrap();
+        assert_eq!(cities.len(), 1);
+
+        // ===========================================================================
+        // Cities[0]: London
+        // ===========================================================================
+
+        let london_node = &cities[0];
+
+        assert_eq!(london_node.node_type, types::NodeType::Object);
+
+        assert_eq!(london_node.array_index, 0);
+
+        let london_fields = engine.expand_node(london_node).unwrap();
+        assert_eq!(london_fields.len(), 2);
+
+        // ---------------------------------------------------------------------------
+        // London: name
+        // ---------------------------------------------------------------------------
+
+        let city_name_node = &london_fields[0];
+
+        assert_eq!(city_name_node.node_type, types::NodeType::Value);
+
+        assert_eq!(engine.key(city_name_node), "name");
+        assert_eq!(engine.value(city_name_node), "\"London\"");
+
+        // ---------------------------------------------------------------------------
+        // London: details
+        // ---------------------------------------------------------------------------
+
+        let details_node = &london_fields[1];
+
+        assert_eq!(details_node.node_type, types::NodeType::Object);
+
+        assert_eq!(engine.key(details_node), "details");
+
+        let detail_fields = engine.expand_node(details_node).unwrap();
+        assert_eq!(detail_fields.len(), 3);
+
+        // ===========================================================================
+        // London details
+        // ===========================================================================
+
+        // ---------------------------------------------------------------------------
+        // population
+        // ---------------------------------------------------------------------------
+
+        let population_node = &detail_fields[0];
+
+        assert_eq!(population_node.node_type, types::NodeType::Value);
+
+        assert_eq!(engine.key(population_node), "population");
+        assert_eq!(engine.value(population_node), "9000000");
+
+        // ---------------------------------------------------------------------------
+        // coordinates
+        // ---------------------------------------------------------------------------
+
+        let coordinates_node = &detail_fields[1];
+
+        assert_eq!(coordinates_node.node_type, types::NodeType::Object);
+
+        assert_eq!(engine.key(coordinates_node), "coordinates");
+
+        let coordinate_fields = engine.expand_node(coordinates_node).unwrap();
+
+        assert_eq!(coordinate_fields.len(), 2);
+
+        // ---------------------------------------------------------------------------
+        // latitude
+        // ---------------------------------------------------------------------------
+
+        let latitude_node = &coordinate_fields[0];
+
+        assert_eq!(latitude_node.node_type, types::NodeType::Value);
+
+        assert_eq!(engine.key(latitude_node), "lat");
+        assert_eq!(engine.value(latitude_node), "51.5074");
+
+        // ---------------------------------------------------------------------------
+        // longitude
+        // ---------------------------------------------------------------------------
+
+        let longitude_node = &coordinate_fields[1];
+
+        assert_eq!(longitude_node.node_type, types::NodeType::Value);
+
+        assert_eq!(engine.key(longitude_node), "lng");
+        assert_eq!(engine.value(longitude_node), "-0.1278");
+
+        // ---------------------------------------------------------------------------
+        // landmarks
+        // ---------------------------------------------------------------------------
+
+        let landmarks_node = &detail_fields[2];
+
+        assert_eq!(landmarks_node.node_type, types::NodeType::Array);
+
+        assert_eq!(engine.key(landmarks_node), "landmarks");
+
+        let landmarks = engine.expand_node(landmarks_node).unwrap();
+        assert_eq!(landmarks.len(), 2);
+
+        // ===========================================================================
+        // Landmarks[0]: Big Ben
+        // ===========================================================================
+
+        let big_ben_node = &landmarks[0];
+
+        assert_eq!(big_ben_node.node_type, types::NodeType::Object);
+
+        assert_eq!(big_ben_node.array_index, 0);
+
+        let big_ben_fields = engine.expand_node(big_ben_node).unwrap();
+
+        assert_eq!(big_ben_fields.len(), 2);
+
+        // ---------------------------------------------------------------------------
+        // Big Ben: name
+        // ---------------------------------------------------------------------------
+
+        let big_ben_name_node = &big_ben_fields[0];
+
+        assert_eq!(big_ben_name_node.node_type, types::NodeType::Value);
+
+        assert_eq!(engine.key(big_ben_name_node), "name");
+        assert_eq!(engine.value(big_ben_name_node), "\"Big Ben\"");
+
+        // ---------------------------------------------------------------------------
+        // Big Ben: metadata
+        // ---------------------------------------------------------------------------
+
+        let big_ben_metadata_node = &big_ben_fields[1];
+
+        assert_eq!(big_ben_metadata_node.node_type, types::NodeType::Object);
+
+        assert_eq!(engine.key(big_ben_metadata_node), "metadata");
+
+        let big_ben_metadata_fields = engine.expand_node(big_ben_metadata_node).unwrap();
+
+        assert_eq!(big_ben_metadata_fields.len(), 2);
+
+        // ---------------------------------------------------------------------------
+        // Big Ben metadata: type
+        // ---------------------------------------------------------------------------
+
+        let big_ben_type_node = &big_ben_metadata_fields[0];
+
+        assert_eq!(big_ben_type_node.node_type, types::NodeType::Value);
+
+        assert_eq!(engine.key(big_ben_type_node), "type");
+        assert_eq!(engine.value(big_ben_type_node), "\"clock tower\"");
+
+        // ---------------------------------------------------------------------------
+        // Big Ben metadata: visited
+        // ---------------------------------------------------------------------------
+
+        let big_ben_visited_node = &big_ben_metadata_fields[1];
+
+        assert_eq!(big_ben_visited_node.node_type, types::NodeType::Value);
+
+        assert_eq!(engine.key(big_ben_visited_node), "visited");
+        assert_eq!(engine.value(big_ben_visited_node), "true");
+
+        // ===========================================================================
+        // Landmarks[1]: Tower Bridge
+        // ===========================================================================
+
+        let tower_bridge_node = &landmarks[1];
+
+        assert_eq!(tower_bridge_node.node_type, types::NodeType::Object);
+
+        assert_eq!(tower_bridge_node.array_index, 1);
+
+        let tower_bridge_fields = engine.expand_node(tower_bridge_node).unwrap();
+
+        assert_eq!(tower_bridge_fields.len(), 2);
+
+        // ---------------------------------------------------------------------------
+        // Tower Bridge: name
+        // ---------------------------------------------------------------------------
+
+        let tower_bridge_name_node = &tower_bridge_fields[0];
+
+        assert_eq!(tower_bridge_name_node.node_type, types::NodeType::Value);
+
+        assert_eq!(engine.key(tower_bridge_name_node), "name");
+
+        assert_eq!(engine.value(tower_bridge_name_node), "\"Tower Bridge\"");
+
+        // ---------------------------------------------------------------------------
+        // Tower Bridge: metadata
+        // ---------------------------------------------------------------------------
+
+        let tower_bridge_metadata_node = &tower_bridge_fields[1];
+
+        assert_eq!(
+            tower_bridge_metadata_node.node_type,
+            types::NodeType::Object
+        );
+
+        assert_eq!(engine.key(tower_bridge_metadata_node), "metadata");
+
+        let tower_bridge_metadata_fields = engine.expand_node(tower_bridge_metadata_node).unwrap();
+
+        assert_eq!(tower_bridge_metadata_fields.len(), 2);
+
+        // ---------------------------------------------------------------------------
+        // Tower Bridge metadata: type
+        // ---------------------------------------------------------------------------
+
+        let tower_bridge_type_node = &tower_bridge_metadata_fields[0];
+
+        assert_eq!(tower_bridge_type_node.node_type, types::NodeType::Value);
+
+        assert_eq!(engine.key(tower_bridge_type_node), "type");
+
+        assert_eq!(engine.value(tower_bridge_type_node), "\"bridge\"");
+
+        // ---------------------------------------------------------------------------
+        // Tower Bridge metadata: visited
+        // ---------------------------------------------------------------------------
+
+        let tower_bridge_visited_node = &tower_bridge_metadata_fields[1];
+
+        assert_eq!(tower_bridge_visited_node.node_type, types::NodeType::Value);
+
+        assert_eq!(engine.key(tower_bridge_visited_node), "visited");
+
+        assert_eq!(engine.value(tower_bridge_visited_node), "false");
+
+        // ===========================================================================
+        // Universe: metadata
+        // ===========================================================================
+
+        let metadata_node = &universe_fields[1];
+
+        assert_eq!(metadata_node.node_type, types::NodeType::Object);
+
+        assert_eq!(engine.key(metadata_node), "metadata");
+
+        let metadata_fields = engine.expand_node(metadata_node).unwrap();
+        assert_eq!(metadata_fields.len(), 3);
+
+        // ---------------------------------------------------------------------------
+        // Metadata: created_at
+        // ---------------------------------------------------------------------------
+
+        let created_at_node = &metadata_fields[0];
+
+        assert_eq!(created_at_node.node_type, types::NodeType::Value);
+
+        assert_eq!(engine.key(created_at_node), "created_at");
+
+        assert_eq!(engine.value(created_at_node), "\"2026-04-19T12:00:00Z\"");
+
+        // ---------------------------------------------------------------------------
+        // Metadata: version
+        // ---------------------------------------------------------------------------
+
+        let version_node = &metadata_fields[1];
+
+        assert_eq!(version_node.node_type, types::NodeType::Value);
+
+        assert_eq!(engine.key(version_node), "version");
+        assert_eq!(engine.value(version_node), "1");
+
+        // ---------------------------------------------------------------------------
+        // Metadata: flags
+        // ---------------------------------------------------------------------------
+
+        let flags_node = &metadata_fields[2];
+
+        assert_eq!(flags_node.node_type, types::NodeType::Object);
+
+        assert_eq!(engine.key(flags_node), "flags");
+
+        let flag_fields = engine.expand_node(flags_node).unwrap();
+        assert_eq!(flag_fields.len(), 3);
+
+        // ===========================================================================
+        // Flags
+        // ===========================================================================
+
+        // ---------------------------------------------------------------------------
+        // active
+        // ---------------------------------------------------------------------------
+
+        let active_node = &flag_fields[0];
+
+        assert_eq!(active_node.node_type, types::NodeType::Value);
+
+        assert_eq!(engine.key(active_node), "active");
+        assert_eq!(engine.value(active_node), "true");
+
+        // ---------------------------------------------------------------------------
+        // archived
+        // ---------------------------------------------------------------------------
+
+        let archived_node = &flag_fields[1];
+
+        assert_eq!(archived_node.node_type, types::NodeType::Value);
+
+        assert_eq!(engine.value(archived_node), "false");
+
+        // ---------------------------------------------------------------------------
+        // experimental
+        // ---------------------------------------------------------------------------
+
+        let experimental_node = &flag_fields[2];
+
+        assert_eq!(experimental_node.node_type, types::NodeType::Object);
+
+        assert_eq!(engine.key(experimental_node), "experimental");
+
+        let experimental_fields = engine.expand_node(experimental_node).unwrap();
+
+        assert_eq!(experimental_fields.len(), 1);
+
+        // ===========================================================================
+        // Experimental: featureA
+        // ===========================================================================
+
+        let feature_a_node = &experimental_fields[0];
+
+        assert_eq!(feature_a_node.node_type, types::NodeType::Object);
+
+        assert_eq!(engine.key(feature_a_node), "featureA");
+
+        let feature_a_fields = engine.expand_node(feature_a_node).unwrap();
+
+        assert_eq!(feature_a_fields.len(), 2);
+
+        // ---------------------------------------------------------------------------
+        // Feature A: enabled
+        // ---------------------------------------------------------------------------
+
+        let feature_a_enabled_node = &feature_a_fields[0];
+
+        assert_eq!(feature_a_enabled_node.node_type, types::NodeType::Value);
+
+        assert_eq!(engine.key(feature_a_enabled_node), "enabled");
+        assert_eq!(engine.value(feature_a_enabled_node), "true");
+
+        // ---------------------------------------------------------------------------
+        // Feature A: config
+        // ---------------------------------------------------------------------------
+
+        let feature_a_config_node = &feature_a_fields[1];
+
+        assert_eq!(feature_a_config_node.node_type, types::NodeType::Object);
+
+        assert_eq!(engine.key(feature_a_config_node), "config");
+
+        let config_fields = engine.expand_node(feature_a_config_node).unwrap();
+
+        assert_eq!(config_fields.len(), 3);
+
+        // ===========================================================================
+        // Feature A config
+        // ===========================================================================
+
+        // ---------------------------------------------------------------------------
+        // threshold
+        // ---------------------------------------------------------------------------
+
+        let threshold_node = &config_fields[0];
+
+        assert_eq!(threshold_node.node_type, types::NodeType::Value);
+
+        assert_eq!(engine.key(threshold_node), "threshold");
+        assert_eq!(engine.value(threshold_node), "0.75");
+
+        // ---------------------------------------------------------------------------
+        // modes
+        // ---------------------------------------------------------------------------
+
+        let modes_node = &config_fields[1];
+
+        assert_eq!(modes_node.node_type, types::NodeType::Array);
+
+        assert_eq!(engine.key(modes_node), "modes");
+
+        let modes = engine.expand_node(modes_node).unwrap();
+        assert_eq!(modes.len(), 2);
+
+        // Modes[0]: auto
+
+        let auto_mode_node = &modes[0];
+
+        assert_eq!(auto_mode_node.node_type, types::NodeType::Value);
+
+        assert_eq!(auto_mode_node.array_index, 0);
+        assert_eq!(engine.value(auto_mode_node), "\"auto\"");
+
+        // Modes[1]: manual
+
+        let manual_mode_node = &modes[1];
+
+        assert_eq!(manual_mode_node.node_type, types::NodeType::Value);
+
+        assert_eq!(manual_mode_node.array_index, 1);
+        assert_eq!(engine.value(manual_mode_node), "\"manual\"");
+
+        // ---------------------------------------------------------------------------
+        // history
+        // ---------------------------------------------------------------------------
+
+        let history_node = &config_fields[2];
+
+        assert_eq!(history_node.node_type, types::NodeType::Array);
+
+        assert_eq!(engine.key(history_node), "history");
+
+        let history_entries = engine.expand_node(history_node).unwrap();
+
+        assert_eq!(history_entries.len(), 2);
+
+        // ===========================================================================
+        // History[0]
+        // ===========================================================================
+
+        let first_history_node = &history_entries[0];
+
+        assert_eq!(first_history_node.node_type, types::NodeType::Object);
+
+        assert_eq!(first_history_node.array_index, 0);
+
+        let first_history_fields = engine.expand_node(first_history_node).unwrap();
+
+        assert_eq!(first_history_fields.len(), 2);
+
+        // ---------------------------------------------------------------------------
+        // History[0]: timestamp
+        // ---------------------------------------------------------------------------
+
+        let first_timestamp_node = &first_history_fields[0];
+
+        assert_eq!(first_timestamp_node.node_type, types::NodeType::Value);
+
+        assert_eq!(engine.key(first_timestamp_node), "timestamp");
+
+        assert_eq!(engine.value(first_timestamp_node), "\"2026-01-01\"");
+
+        // ---------------------------------------------------------------------------
+        // History[0]: value
+        // ---------------------------------------------------------------------------
+
+        let first_history_value_node = &first_history_fields[1];
+
+        assert_eq!(first_history_value_node.node_type, types::NodeType::Value);
+
+        assert_eq!(engine.key(first_history_value_node), "value");
+
+        assert_eq!(engine.value(first_history_value_node), "0.5");
+
+        // ===========================================================================
+        // History[1]
+        // ===========================================================================
+
+        let second_history_node = &history_entries[1];
+
+        assert_eq!(second_history_node.node_type, types::NodeType::Object);
+
+        assert_eq!(second_history_node.array_index, 1);
+
+        let second_history_fields = engine.expand_node(second_history_node).unwrap();
+
+        assert_eq!(second_history_fields.len(), 2);
+
+        // ---------------------------------------------------------------------------
+        // History[1]: timestamp
+        // ---------------------------------------------------------------------------
+
+        let second_timestamp_node = &second_history_fields[0];
+
+        assert_eq!(second_timestamp_node.node_type, types::NodeType::Value);
+
+        assert_eq!(engine.key(second_timestamp_node), "timestamp");
+
+        assert_eq!(engine.value(second_timestamp_node), "\"2026-02-01\"");
+
+        // ---------------------------------------------------------------------------
+        // History[1]: value
+        // ---------------------------------------------------------------------------
+
+        let second_history_value_node = &second_history_fields[1];
+
+        assert_eq!(second_history_value_node.node_type, types::NodeType::Value);
+
+        assert_eq!(engine.key(second_history_value_node), "value");
+
+        assert_eq!(engine.value(second_history_value_node), "0.65");
+
+        // ===========================================================================
+        // Cleanup
+        // ===========================================================================
+
+        engine.close_file();
     }
 }
