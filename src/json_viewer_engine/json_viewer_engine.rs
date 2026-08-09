@@ -58,7 +58,17 @@ impl JsonViewerEngine {
     }
 
     pub fn expand_node(&self, node: &types::JsonNode) -> Result<Vec<types::JsonNode>, String> {
+        println!(
+            "expand_node: key={}, type={:?}, start={}, end={}, depth={}",
+            self.key(node),
+            node.node_type,
+            node.start,
+            node.end,
+            node.depth
+        );
+
         if node.node_type == types::NodeType::Value {
+            println!("Node is Value -> returning empty");
             return Ok(vec![]);
         }
 
@@ -209,6 +219,11 @@ fn discover_object_children(
             }
 
             b':' => {
+                if depth != 1 {
+                    i += 1;
+                    continue;
+                }
+
                 let mut j = i + 1;
 
                 while j <= end {
@@ -227,7 +242,6 @@ fn discover_object_children(
                 i = j;
                 continue;
             }
-
             b'{' | b'[' => {
                 if depth == 1 && !have_value {
                     value_start = i;
@@ -239,6 +253,13 @@ fn discover_object_children(
 
             b'}' | b']' => {
                 if depth == 2 && have_value {
+                    println!(
+                        "PUSH: key={}, start={}, byte={:?}, depth={}",
+                        String::from_utf8_lossy(&data[key_start..=key_end]),
+                        value_start,
+                        data[value_start] as char,
+                        depth
+                    );
                     push_complex_node(
                         &mut nodes,
                         data,
@@ -683,6 +704,16 @@ mod tests {
 
         let roots = engine.discover_roots().unwrap();
         assert_eq!(roots.len(), 1);
+        for root in &roots {
+            println!(
+                "root: key={}, type={:?}, start={}, end={}, depth={}",
+                engine.key(root),
+                root.node_type,
+                root.start,
+                root.end,
+                root.depth
+            );
+        }
 
         let universe_node = &roots[0];
 
