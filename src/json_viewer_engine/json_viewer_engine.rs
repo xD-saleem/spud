@@ -100,6 +100,7 @@ impl JsonViewerEngine {
     pub fn file_size(&self) -> u64 {
         self.mmap.as_ref().map_or(0, |m| m.len() as u64)
     }
+
     pub fn discover_roots(&self) -> Result<Vec<types::JsonNode>, String> {
         let Some(data) = self.mmap.as_deref() else {
             return Ok(Vec::new());
