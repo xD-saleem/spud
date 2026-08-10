@@ -546,6 +546,9 @@ mod tests {
 
         let result = engine.load_file(test_file("array.json").to_str().unwrap());
         assert!(result.is_ok(), "load_file failed: {:?}", result.err());
+
+        let roots = engine.discover_roots().unwrap();
+        assert_eq!(roots.len(), 3);
     }
 
     #[test]
@@ -555,8 +558,8 @@ mod tests {
         let result = engine.load_file(test_file("deepNest.json").to_str().unwrap());
         assert!(result.is_ok(), "load_file failed: {:?}", result.err());
 
-        assert!(engine.data().is_some());
-        assert_eq!(engine.file_size(), 258);
+        let roots = engine.discover_roots().unwrap();
+        assert_eq!(roots.len(), 2);
     }
 
     #[test]
@@ -566,8 +569,8 @@ mod tests {
         let result = engine.load_file(test_file("emptyArray.json").to_str().unwrap());
         assert!(result.is_ok(), "load_file failed: {:?}", result.err());
 
-        assert!(engine.data().is_some());
-        assert_eq!(engine.file_size(), 3);
+        let roots = engine.discover_roots().unwrap();
+        assert_eq!(roots.len(), 0);
     }
 
     #[test]
@@ -577,8 +580,8 @@ mod tests {
         let result = engine.load_file(test_file("emptyObj.json").to_str().unwrap());
         assert!(result.is_ok(), "load_file failed: {:?}", result.err());
 
-        assert!(engine.data().is_some());
-        assert_eq!(engine.file_size(), 3);
+        let roots = engine.discover_roots().unwrap();
+        assert_eq!(roots.len(), 0);
     }
 
     #[test]
@@ -588,8 +591,8 @@ mod tests {
         let result = engine.load_file(test_file("escapedQuotes.json").to_str().unwrap());
         assert!(result.is_ok(), "load_file failed: {:?}", result.err());
 
-        assert!(engine.data().is_some());
-        assert_eq!(engine.file_size(), 94);
+        let roots = engine.discover_roots().unwrap();
+        assert_eq!(roots.len(), 2);
     }
 
     #[test]
@@ -599,8 +602,8 @@ mod tests {
         let result = engine.load_file(test_file("largeMixedArray.json").to_str().unwrap());
         assert!(result.is_ok(), "load_file failed: {:?}", result.err());
 
-        assert!(engine.data().is_some());
-        assert_eq!(engine.file_size(), 69);
+        let roots = engine.discover_roots().unwrap();
+        assert_eq!(roots.len(), 6);
     }
 
     #[test]
@@ -610,8 +613,8 @@ mod tests {
         let result = engine.load_file(test_file("nested.json").to_str().unwrap());
         assert!(result.is_ok(), "load_file failed: {:?}", result.err());
 
-        assert!(engine.data().is_some());
-        assert_eq!(engine.file_size(), 144);
+        let roots = engine.discover_roots().unwrap();
+        assert_eq!(roots.len(), 2);
     }
 
     #[test]
@@ -621,8 +624,8 @@ mod tests {
         let result = engine.load_file(test_file("obj.json").to_str().unwrap());
         assert!(result.is_ok(), "load_file failed: {:?}", result.err());
 
-        assert!(engine.data().is_some());
-        assert_eq!(engine.file_size(), 50);
+        let roots = engine.discover_roots().unwrap();
+        assert_eq!(roots.len(), 3);
     }
 
     #[test]
@@ -632,8 +635,8 @@ mod tests {
         let result = engine.load_file(test_file("stringsWithComma.json").to_str().unwrap());
         assert!(result.is_ok(), "load_file failed: {:?}", result.err());
 
-        assert!(engine.data().is_some());
-        assert_eq!(engine.file_size(), 102);
+        let roots = engine.discover_roots().unwrap();
+        assert_eq!(roots.len(), 3);
     }
 
     #[test]
@@ -643,8 +646,8 @@ mod tests {
         let result = engine.load_file(test_file("veryNested.json").to_str().unwrap());
         assert!(result.is_ok(), "load_file failed: {:?}", result.err());
 
-        assert!(engine.data().is_some());
-        assert_eq!(engine.file_size(), 2429);
+        let roots = engine.discover_roots().unwrap();
+        assert_eq!(roots.len(), 1);
     }
     #[test]
     fn parse_very_nested_full() {
