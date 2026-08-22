@@ -1317,12 +1317,39 @@ mod tests {
         assert_eq!(tower_bridge_metadata_fields.len(), 2);
 
         // ---------------------------------------------------------------------------
+        // Tower Bridge: metadata
+        // ---------------------------------------------------------------------------
+
+        let tower_bridge_metadata_node = &tower_bridge_fields[1];
+
+        assert_eq!(
+            tower_bridge_metadata_node.node_type,
+            types::NodeType::Object
+        );
+
+        assert_eq!(
+            tower_bridge_metadata_node.json_path,
+            "$.universe.galaxies[0].systems[0].star.planets[0].continents[0].countries[0].cities[0].details.landmarks[1].metadata"
+        );
+
+        assert_eq!(engine.key(tower_bridge_metadata_node), "metadata");
+
+        let tower_bridge_metadata_fields = engine.expand_node(tower_bridge_metadata_node).unwrap();
+
+        assert_eq!(tower_bridge_metadata_fields.len(), 2);
+
+        // ---------------------------------------------------------------------------
         // Tower Bridge metadata: type
         // ---------------------------------------------------------------------------
 
         let tower_bridge_type_node = &tower_bridge_metadata_fields[0];
 
         assert_eq!(tower_bridge_type_node.node_type, types::NodeType::Value);
+
+        assert_eq!(
+            tower_bridge_type_node.json_path,
+            "$.universe.galaxies[0].systems[0].star.planets[0].continents[0].countries[0].cities[0].details.landmarks[1].metadata.type"
+        );
 
         assert_eq!(engine.key(tower_bridge_type_node), "type");
 
@@ -1336,6 +1363,11 @@ mod tests {
 
         assert_eq!(tower_bridge_visited_node.node_type, types::NodeType::Value);
 
+        assert_eq!(
+            tower_bridge_visited_node.json_path,
+            "$.universe.galaxies[0].systems[0].star.planets[0].continents[0].countries[0].cities[0].details.landmarks[1].metadata.visited"
+        );
+
         assert_eq!(engine.key(tower_bridge_visited_node), "visited");
 
         assert_eq!(engine.value(tower_bridge_visited_node), "false");
@@ -1348,9 +1380,12 @@ mod tests {
 
         assert_eq!(metadata_node.node_type, types::NodeType::Object);
 
+        assert_eq!(metadata_node.json_path, "$.universe.metadata");
+
         assert_eq!(engine.key(metadata_node), "metadata");
 
         let metadata_fields = engine.expand_node(metadata_node).unwrap();
+
         assert_eq!(metadata_fields.len(), 3);
 
         // ---------------------------------------------------------------------------
@@ -1360,6 +1395,8 @@ mod tests {
         let created_at_node = &metadata_fields[0];
 
         assert_eq!(created_at_node.node_type, types::NodeType::Value);
+
+        assert_eq!(created_at_node.json_path, "$.universe.metadata.created_at");
 
         assert_eq!(engine.key(created_at_node), "created_at");
 
@@ -1373,7 +1410,10 @@ mod tests {
 
         assert_eq!(version_node.node_type, types::NodeType::Value);
 
+        assert_eq!(version_node.json_path, "$.universe.metadata.version");
+
         assert_eq!(engine.key(version_node), "version");
+
         assert_eq!(engine.value(version_node), "1");
 
         // ---------------------------------------------------------------------------
@@ -1384,9 +1424,12 @@ mod tests {
 
         assert_eq!(flags_node.node_type, types::NodeType::Object);
 
+        assert_eq!(flags_node.json_path, "$.universe.metadata.flags");
+
         assert_eq!(engine.key(flags_node), "flags");
 
         let flag_fields = engine.expand_node(flags_node).unwrap();
+
         assert_eq!(flag_fields.len(), 3);
 
         // ===========================================================================
@@ -1401,6 +1444,8 @@ mod tests {
 
         assert_eq!(active_node.node_type, types::NodeType::Value);
 
+        assert_eq!(active_node.json_path, "$.universe.metadata.flags.active");
+
         assert_eq!(engine.key(active_node), "active");
         assert_eq!(engine.value(active_node), "true");
 
@@ -1412,6 +1457,13 @@ mod tests {
 
         assert_eq!(archived_node.node_type, types::NodeType::Value);
 
+        assert_eq!(
+            archived_node.json_path,
+            "$.universe.metadata.flags.archived"
+        );
+
+        assert_eq!(engine.key(archived_node), "archived");
+
         assert_eq!(engine.value(archived_node), "false");
 
         // ---------------------------------------------------------------------------
@@ -1421,6 +1473,11 @@ mod tests {
         let experimental_node = &flag_fields[2];
 
         assert_eq!(experimental_node.node_type, types::NodeType::Object);
+
+        assert_eq!(
+            experimental_node.json_path,
+            "$.universe.metadata.flags.experimental"
+        );
 
         assert_eq!(engine.key(experimental_node), "experimental");
 
@@ -1436,6 +1493,11 @@ mod tests {
 
         assert_eq!(feature_a_node.node_type, types::NodeType::Object);
 
+        assert_eq!(
+            feature_a_node.json_path,
+            "$.universe.metadata.flags.experimental.featureA"
+        );
+
         assert_eq!(engine.key(feature_a_node), "featureA");
 
         let feature_a_fields = engine.expand_node(feature_a_node).unwrap();
@@ -1450,7 +1512,13 @@ mod tests {
 
         assert_eq!(feature_a_enabled_node.node_type, types::NodeType::Value);
 
+        assert_eq!(
+            feature_a_enabled_node.json_path,
+            "$.universe.metadata.flags.experimental.featureA.enabled"
+        );
+
         assert_eq!(engine.key(feature_a_enabled_node), "enabled");
+
         assert_eq!(engine.value(feature_a_enabled_node), "true");
 
         // ---------------------------------------------------------------------------
@@ -1460,6 +1528,11 @@ mod tests {
         let feature_a_config_node = &feature_a_fields[1];
 
         assert_eq!(feature_a_config_node.node_type, types::NodeType::Object);
+
+        assert_eq!(
+            feature_a_config_node.json_path,
+            "$.universe.metadata.flags.experimental.featureA.config"
+        );
 
         assert_eq!(engine.key(feature_a_config_node), "config");
 
@@ -1479,6 +1552,11 @@ mod tests {
 
         assert_eq!(threshold_node.node_type, types::NodeType::Value);
 
+        assert_eq!(
+            threshold_node.json_path,
+            "$.universe.metadata.flags.experimental.featureA.config.threshold"
+        );
+
         assert_eq!(engine.key(threshold_node), "threshold");
         assert_eq!(engine.value(threshold_node), "0.75");
 
@@ -1490,9 +1568,15 @@ mod tests {
 
         assert_eq!(modes_node.node_type, types::NodeType::Array);
 
+        assert_eq!(
+            modes_node.json_path,
+            "$.universe.metadata.flags.experimental.featureA.config.modes"
+        );
+
         assert_eq!(engine.key(modes_node), "modes");
 
         let modes = engine.expand_node(modes_node).unwrap();
+
         assert_eq!(modes.len(), 2);
 
         // Modes[0]: auto
@@ -1501,7 +1585,13 @@ mod tests {
 
         assert_eq!(auto_mode_node.node_type, types::NodeType::Value);
 
+        assert_eq!(
+            auto_mode_node.json_path,
+            "$.universe.metadata.flags.experimental.featureA.config.modes[0]"
+        );
+
         assert_eq!(auto_mode_node.array_index, 0);
+
         assert_eq!(engine.value(auto_mode_node), "\"auto\"");
 
         // Modes[1]: manual
@@ -1510,7 +1600,13 @@ mod tests {
 
         assert_eq!(manual_mode_node.node_type, types::NodeType::Value);
 
+        assert_eq!(
+            manual_mode_node.json_path,
+            "$.universe.metadata.flags.experimental.featureA.config.modes[1]"
+        );
+
         assert_eq!(manual_mode_node.array_index, 1);
+
         assert_eq!(engine.value(manual_mode_node), "\"manual\"");
 
         // ---------------------------------------------------------------------------
@@ -1520,6 +1616,11 @@ mod tests {
         let history_node = &config_fields[2];
 
         assert_eq!(history_node.node_type, types::NodeType::Array);
+
+        assert_eq!(
+            history_node.json_path,
+            "$.universe.metadata.flags.experimental.featureA.config.history"
+        );
 
         assert_eq!(engine.key(history_node), "history");
 
@@ -1535,6 +1636,11 @@ mod tests {
 
         assert_eq!(first_history_node.node_type, types::NodeType::Object);
 
+        assert_eq!(
+            first_history_node.json_path,
+            "$.universe.metadata.flags.experimental.featureA.config.history[0]"
+        );
+
         assert_eq!(first_history_node.array_index, 0);
 
         let first_history_fields = engine.expand_node(first_history_node).unwrap();
@@ -1549,6 +1655,11 @@ mod tests {
 
         assert_eq!(first_timestamp_node.node_type, types::NodeType::Value);
 
+        assert_eq!(
+            first_timestamp_node.json_path,
+            "$.universe.metadata.flags.experimental.featureA.config.history[0].timestamp"
+        );
+
         assert_eq!(engine.key(first_timestamp_node), "timestamp");
 
         assert_eq!(engine.value(first_timestamp_node), "\"2026-01-01\"");
@@ -1561,6 +1672,11 @@ mod tests {
 
         assert_eq!(first_history_value_node.node_type, types::NodeType::Value);
 
+        assert_eq!(
+            first_history_value_node.json_path,
+            "$.universe.metadata.flags.experimental.featureA.config.history[0].value"
+        );
+
         assert_eq!(engine.key(first_history_value_node), "value");
 
         assert_eq!(engine.value(first_history_value_node), "0.5");
@@ -1572,6 +1688,11 @@ mod tests {
         let second_history_node = &history_entries[1];
 
         assert_eq!(second_history_node.node_type, types::NodeType::Object);
+
+        assert_eq!(
+            second_history_node.json_path,
+            "$.universe.metadata.flags.experimental.featureA.config.history[1]"
+        );
 
         assert_eq!(second_history_node.array_index, 1);
 
@@ -1587,6 +1708,11 @@ mod tests {
 
         assert_eq!(second_timestamp_node.node_type, types::NodeType::Value);
 
+        assert_eq!(
+            second_timestamp_node.json_path,
+            "$.universe.metadata.flags.experimental.featureA.config.history[1].timestamp"
+        );
+
         assert_eq!(engine.key(second_timestamp_node), "timestamp");
 
         assert_eq!(engine.value(second_timestamp_node), "\"2026-02-01\"");
@@ -1598,6 +1724,11 @@ mod tests {
         let second_history_value_node = &second_history_fields[1];
 
         assert_eq!(second_history_value_node.node_type, types::NodeType::Value);
+
+        assert_eq!(
+            second_history_value_node.json_path,
+            "$.universe.metadata.flags.experimental.featureA.config.history[1].value"
+        );
 
         assert_eq!(engine.key(second_history_value_node), "value");
 
