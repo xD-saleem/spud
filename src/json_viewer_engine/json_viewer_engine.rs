@@ -31,7 +31,7 @@ impl JsonViewerEngine {
             return Ok(vec![]);
         }
 
-        self.discover_children(node.start, node.end, node.depth + 1)
+        self.discover_children(node.start, node.end, node.depth + 1, &node.json_path)
     }
 
     pub fn load_file(&mut self, file_path: &str) -> Result<(), String> {
@@ -109,7 +109,10 @@ impl JsonViewerEngine {
             return Ok(Vec::new());
         }
 
-        self.discover_children(0, (data.len() - 1) as u32, 0)
+        //This is root of the json path;
+        let root = "$";
+
+        self.discover_children(0, (data.len() - 1) as u32, 0, &root)
     }
 
     pub fn discover_children(
@@ -117,6 +120,7 @@ impl JsonViewerEngine {
         begin: u32,
         end: u32,
         child_depth: u16,
+        parent_path: &str,
     ) -> Result<Vec<types::JsonNode>, String> {
         let Some(data) = self.mmap.as_deref() else {
             return Ok(Vec::new());
@@ -137,13 +141,34 @@ impl JsonViewerEngine {
         }
 
         match unsafe { *data.get_unchecked(begin) } {
-            b'{' => Ok(discover_object_children(data, begin, end, child_depth)),
+            b'{' => Ok(discover_object_children(
+                data,
+                begin,
+                end,
+                child_depth,
+                parent_path,
+            )),
 
-            b'[' => Ok(discover_array_children(data, begin, end, child_depth)),
+            b'[' => Ok(discover_array_children(
+                data,
+                begin,
+                end,
+                child_depth,
+                parent_path,
+            )),
 
             _ => Ok(Vec::new()),
         }
     }
+}
+
+#[inline(always)]
+fn key_from_data<'a>(data: &'a [u8], key_start: usize, key_end: usize) -> &'a str {
+    if key_start > key_end || key_end >= data.len() {
+        return "";
+    }
+
+    std::str::from_utf8(&data[key_start..=key_end]).unwrap_or("")
 }
 
 #[inline(always)]
@@ -168,12 +193,30 @@ fn skip_string(data: &[u8], mut i: usize, end: usize) -> usize {
     end
 }
 
+// fn json_path_property(parent: &str, key: &str) -> String {
+//     let simple = !key.is_empty()
+//         && key
+//             .chars()
+//             .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '$');
+//
+//     return format!(
+//         "{}{}",
+//         parent,
+//         if simple {
+//             format!(".{key}")
+//         } else {
+//             format!("['{key}']")
+//         }
+//     );
+// }
+
 #[inline(always)]
 fn discover_object_children(
     data: &[u8],
     begin: usize,
     end: usize,
     child_depth: u16,
+    json_path: &str,
 ) -> Vec<types::JsonNode> {
     let mut nodes = Vec::with_capacity(64);
 
@@ -239,6 +282,9 @@ fn discover_object_children(
 
             b'}' | b']' => {
                 if depth == 2 && have_value {
+                    let key = key_from_data(data, key_start, key_end);
+                    let child_path = json_path_property(json_path, key);
+
                     push_complex_node(
                         &mut nodes,
                         data,
@@ -247,8 +293,8 @@ fn discover_object_children(
                         key_start,
                         key_end,
                         child_depth,
+                        &child_path,
                     );
-
                     have_value = false;
                     key_start = 0;
                     key_end = 0;
@@ -257,6 +303,9 @@ fn discover_object_children(
                 depth -= 1;
 
                 if depth == 0 && have_value {
+                    let key = key_from_data(data, key_start, key_end);
+                    let json_path = json_path_property(json_path, key);
+
                     push_value_node(
                         &mut nodes,
                         data,
@@ -265,6 +314,8 @@ fn discover_object_children(
                         key_start,
                         key_end,
                         child_depth,
+                        //TODO: should we return &str from json_path_property?
+                        &json_path,
                     );
 
                     have_value = false;
@@ -273,6 +324,9 @@ fn discover_object_children(
 
             b',' => {
                 if depth == 1 && have_value {
+                    let key = key_from_data(data, key_start, key_end);
+                    let child_path = json_path_property(json_path, key);
+
                     push_value_node(
                         &mut nodes,
                         data,
@@ -281,6 +335,7 @@ fn discover_object_children(
                         key_start,
                         key_end,
                         child_depth,
+                        &child_path,
                     );
 
                     have_value = false;
@@ -309,6 +364,7 @@ fn discover_array_children(
     begin: usize,
     end: usize,
     child_depth: u16,
+    parent_path: &str,
 ) -> Vec<types::JsonNode> {
     let mut nodes = Vec::with_capacity(64);
 
@@ -349,6 +405,8 @@ fn discover_array_children(
 
             b'}' | b']' => {
                 if depth == 2 && have_value {
+                    let child_path = json_path_index(parent_path, array_index);
+
                     push_array_complex_node(
                         &mut nodes,
                         data,
@@ -356,6 +414,7 @@ fn discover_array_children(
                         i,
                         child_depth,
                         array_index,
+                        &child_path,
                     );
 
                     array_index += 1;
@@ -365,6 +424,8 @@ fn discover_array_children(
                 depth -= 1;
 
                 if depth == 0 && have_value {
+                    let child_path = format!("{}[{}]", parent_path, array_index);
+
                     push_array_value_node(
                         &mut nodes,
                         data,
@@ -372,6 +433,7 @@ fn discover_array_children(
                         i - 1,
                         child_depth,
                         array_index,
+                        &child_path,
                     );
 
                     array_index += 1;
@@ -381,6 +443,8 @@ fn discover_array_children(
 
             b',' => {
                 if depth == 1 && have_value {
+                    let child_path = format!("{}[{}]", parent_path, array_index);
+
                     push_array_value_node(
                         &mut nodes,
                         data,
@@ -388,6 +452,7 @@ fn discover_array_children(
                         i - 1,
                         child_depth,
                         array_index,
+                        &child_path,
                     );
 
                     array_index += 1;
@@ -409,6 +474,25 @@ fn discover_array_children(
     nodes
 }
 
+fn json_path_property(parent: &str, key: &str) -> String {
+    let simple = !key.is_empty()
+        && key
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '$');
+
+    if simple {
+        return format!("{parent}.{key}");
+    } else {
+        let escaped = key.replace('\\', "\\\\").replace('\'', "\\'");
+        return format!("{parent}['{escaped}']");
+    }
+}
+
+#[inline(always)]
+fn json_path_index(parent: &str, index: i32) -> String {
+    format!("{parent}[{index}]")
+}
+
 #[inline(always)]
 fn push_complex_node(
     nodes: &mut Vec<types::JsonNode>,
@@ -418,6 +502,7 @@ fn push_complex_node(
     key_start: usize,
     key_end: usize,
     depth: u16,
+    json_path: &str,
 ) {
     nodes.push(types::JsonNode {
         start: start as u32,
@@ -429,6 +514,8 @@ fn push_complex_node(
         depth,
 
         array_index: -1,
+
+        json_path: json_path.to_string(),
 
         node_type: if unsafe { *data.get_unchecked(start) } == b'{' {
             types::NodeType::Object
@@ -447,6 +534,7 @@ fn push_value_node(
     key_start: usize,
     key_end: usize,
     depth: u16,
+    json_path: &str,
 ) {
     while end > start && is_json_whitespace(unsafe { *data.get_unchecked(end) }) {
         end -= 1;
@@ -455,14 +543,11 @@ fn push_value_node(
     nodes.push(types::JsonNode {
         start: start as u32,
         end: end as u32,
-
         key_start: key_start as u32,
         key_end: key_end as u32,
-
         depth,
-
         array_index: -1,
-
+        json_path: json_path.to_string(),
         node_type: types::NodeType::Value,
     });
 }
@@ -475,6 +560,7 @@ fn push_array_complex_node(
     end: usize,
     depth: u16,
     index: i32,
+    json_path: &str,
 ) {
     nodes.push(types::JsonNode {
         start: start as u32,
@@ -486,6 +572,8 @@ fn push_array_complex_node(
         depth,
 
         array_index: index,
+
+        json_path: json_path.to_string(),
 
         node_type: if unsafe { *data.get_unchecked(start) } == b'{' {
             types::NodeType::Object
@@ -503,6 +591,7 @@ fn push_array_value_node(
     mut end: usize,
     depth: u16,
     index: i32,
+    json_path: &str,
 ) {
     while end > start && is_json_whitespace(unsafe { *data.get_unchecked(end) }) {
         end -= 1;
@@ -518,6 +607,7 @@ fn push_array_value_node(
         depth,
 
         array_index: index,
+        json_path: json_path.to_string(),
 
         node_type: types::NodeType::Value,
     });
@@ -530,7 +620,7 @@ fn is_json_whitespace(c: u8) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::PathBuf;
+    use std::{assert_eq, path::PathBuf};
 
     fn test_file(name: &str) -> PathBuf {
         PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -663,9 +753,12 @@ mod tests {
         let universe_node = &roots[0];
 
         let universe_key = engine.key(universe_node);
+        assert_eq!(universe_node.json_path, "$.universe");
+
         assert_eq!(universe_key, "universe");
 
         let universe_fields = engine.expand_node(universe_node).unwrap();
+
         assert_eq!(universe_fields.len(), 2);
 
         // ===========================================================================
@@ -675,6 +768,7 @@ mod tests {
         let galaxies_node = &universe_fields[0];
 
         assert_eq!(galaxies_node.node_type, types::NodeType::Array);
+        assert_eq!(galaxies_node.json_path, "$.universe.galaxies");
 
         assert_eq!(engine.key(galaxies_node), "galaxies");
 
@@ -689,10 +783,17 @@ mod tests {
 
         assert_eq!(milky_way_node.node_type, types::NodeType::Object);
 
+        assert_eq!(milky_way_node.json_path, "$.universe.galaxies[0]");
         assert_eq!(milky_way_node.array_index, 0);
 
         let milky_way_fields = engine.expand_node(milky_way_node).unwrap();
         assert_eq!(milky_way_fields.len(), 2);
+
+        assert_eq!(milky_way_fields[0].json_path, "$.universe.galaxies[0].name");
+        assert_eq!(
+            milky_way_fields[1].json_path,
+            "$.universe.galaxies[0].systems"
+        );
 
         // ---------------------------------------------------------------------------
         // Milky Way: name
@@ -701,6 +802,7 @@ mod tests {
         let galaxy_name_node = &milky_way_fields[0];
 
         assert_eq!(galaxy_name_node.node_type, types::NodeType::Value);
+        assert_eq!(galaxy_name_node.json_path, "$.universe.galaxies[0].name");
 
         assert_eq!(engine.key(galaxy_name_node), "name");
         assert_eq!(engine.value(galaxy_name_node), "\"Milky Way\"");
@@ -712,6 +814,7 @@ mod tests {
         let systems_node = &milky_way_fields[1];
 
         assert_eq!(systems_node.node_type, types::NodeType::Array);
+        assert_eq!(systems_node.json_path, "$.universe.galaxies[0].systems");
 
         assert_eq!(engine.key(systems_node), "systems");
 
@@ -725,7 +828,10 @@ mod tests {
         let solar_system_node = &systems[0];
 
         assert_eq!(solar_system_node.node_type, types::NodeType::Object);
-
+        assert_eq!(
+            solar_system_node.json_path,
+            "$.universe.galaxies[0].systems[0]"
+        );
         assert_eq!(solar_system_node.array_index, 0);
 
         let solar_system_fields = engine.expand_node(solar_system_node).unwrap();
@@ -738,7 +844,10 @@ mod tests {
 
         let system_name_node = &solar_system_fields[0];
 
-        assert_eq!(system_name_node.node_type, types::NodeType::Value);
+        assert_eq!(
+            system_name_node.json_path,
+            "$.universe.galaxies[0].systems[0].name"
+        );
 
         assert_eq!(engine.key(system_name_node), "name");
         assert_eq!(engine.value(system_name_node), "\"Solar System\"");
@@ -750,7 +859,10 @@ mod tests {
         let star_node = &solar_system_fields[1];
 
         assert_eq!(star_node.node_type, types::NodeType::Object);
-
+        assert_eq!(
+            star_node.json_path,
+            "$.universe.galaxies[0].systems[0].star"
+        );
         assert_eq!(engine.key(star_node), "star");
 
         let star_fields = engine.expand_node(star_node).unwrap();
@@ -767,6 +879,10 @@ mod tests {
         let star_name_node = &star_fields[0];
 
         assert_eq!(star_name_node.node_type, types::NodeType::Value);
+        assert_eq!(
+            star_name_node.json_path,
+            "$.universe.galaxies[0].systems[0].star.name"
+        );
 
         assert_eq!(engine.key(star_name_node), "name");
         assert_eq!(engine.value(star_name_node), "\"Sun\"");
@@ -778,6 +894,10 @@ mod tests {
         let planets_node = &star_fields[1];
 
         assert_eq!(planets_node.node_type, types::NodeType::Array);
+        assert_eq!(
+            planets_node.json_path,
+            "$.universe.galaxies[0].systems[0].star.planets"
+        );
 
         assert_eq!(engine.key(planets_node), "planets");
 
@@ -791,7 +911,10 @@ mod tests {
         let earth_node = &planets[0];
 
         assert_eq!(earth_node.node_type, types::NodeType::Object);
-
+        assert_eq!(
+            planets_node.json_path,
+            "$.universe.galaxies[0].systems[0].star.planets[0]"
+        );
         assert_eq!(earth_node.array_index, 0);
 
         let earth_fields = engine.expand_node(earth_node).unwrap();
@@ -804,6 +927,10 @@ mod tests {
         let planet_name_node = &earth_fields[0];
 
         assert_eq!(planet_name_node.node_type, types::NodeType::Value);
+        assert_eq!(
+            planet_name_node.json_path,
+            "$.universe.galaxies[0].systems[0].star.planets[0].name",
+        );
 
         assert_eq!(engine.key(planet_name_node), "name");
         assert_eq!(engine.value(planet_name_node), "\"Earth\"");

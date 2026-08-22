@@ -16,11 +16,14 @@ pub struct JsonNode {
     pub depth: u16,
     pub array_index: i32,
     pub node_type: NodeType,
+
+    pub json_path: String,
 }
 
 impl Default for JsonNode {
     fn default() -> Self {
         Self {
+            json_path: "".to_string(),
             start: 0,
             end: 0,
             key_start: 0,
