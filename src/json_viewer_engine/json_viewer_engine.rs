@@ -31,7 +31,7 @@ impl JsonViewerEngine {
             return Ok(vec![]);
         }
 
-        self.discover_children(node.start, node.end, node.depth + 1)
+        self.discover_children(node.start, node.end, node.depth + 1, &node.json_path)
     }
 
     pub fn load_file(&mut self, file_path: &str) -> Result<(), String> {
@@ -110,7 +110,10 @@ impl JsonViewerEngine {
             return Ok(Vec::new());
         }
 
-        self.discover_children(0, (data.len() - 1) as u32, 0)
+        //This is root of the json path;
+        let root = "$";
+
+        self.discover_children(0, (data.len() - 1) as u32, 0, &root)
     }
 
     pub fn discover_children(
@@ -118,6 +121,7 @@ impl JsonViewerEngine {
         begin: u32,
         end: u32,
         child_depth: u16,
+        parent_path: &str,
     ) -> Result<Vec<types::JsonNode>, String> {
         let Some(data) = self.mmap.as_deref() else {
             return Ok(Vec::new());
@@ -138,13 +142,34 @@ impl JsonViewerEngine {
         }
 
         match unsafe { *data.get_unchecked(begin) } {
-            b'{' => Ok(discover_object_children(data, begin, end, child_depth)),
+            b'{' => Ok(discover_object_children(
+                data,
+                begin,
+                end,
+                child_depth,
+                parent_path,
+            )),
 
-            b'[' => Ok(discover_array_children(data, begin, end, child_depth)),
+            b'[' => Ok(discover_array_children(
+                data,
+                begin,
+                end,
+                child_depth,
+                parent_path,
+            )),
 
             _ => Ok(Vec::new()),
         }
     }
+}
+
+#[inline(always)]
+fn key_from_data<'a>(data: &'a [u8], key_start: usize, key_end: usize) -> &'a str {
+    if key_start > key_end || key_end >= data.len() {
+        return "";
+    }
+
+    std::str::from_utf8(&data[key_start..=key_end]).unwrap_or("")
 }
 
 #[inline(always)]
@@ -175,6 +200,7 @@ fn discover_object_children(
     begin: usize,
     end: usize,
     child_depth: u16,
+    json_path: &str,
 ) -> Vec<types::JsonNode> {
     let mut nodes = Vec::with_capacity(64);
 
@@ -240,6 +266,9 @@ fn discover_object_children(
 
             b'}' | b']' => {
                 if depth == 2 && have_value {
+                    let key = key_from_data(data, key_start, key_end);
+                    let child_path = json_path_property(json_path, key);
+
                     push_complex_node(
                         &mut nodes,
                         data,
@@ -248,8 +277,8 @@ fn discover_object_children(
                         key_start,
                         key_end,
                         child_depth,
+                        &child_path,
                     );
-
                     have_value = false;
                     key_start = 0;
                     key_end = 0;
@@ -258,6 +287,9 @@ fn discover_object_children(
                 depth -= 1;
 
                 if depth == 0 && have_value {
+                    let key = key_from_data(data, key_start, key_end);
+                    let json_path = json_path_property(json_path, key);
+
                     push_value_node(
                         &mut nodes,
                         data,
@@ -266,6 +298,8 @@ fn discover_object_children(
                         key_start,
                         key_end,
                         child_depth,
+                        //TODO: should we return &str from json_path_property?
+                        &json_path,
                     );
 
                     have_value = false;
@@ -274,6 +308,9 @@ fn discover_object_children(
 
             b',' => {
                 if depth == 1 && have_value {
+                    let key = key_from_data(data, key_start, key_end);
+                    let child_path = json_path_property(json_path, key);
+
                     push_value_node(
                         &mut nodes,
                         data,
@@ -282,6 +319,7 @@ fn discover_object_children(
                         key_start,
                         key_end,
                         child_depth,
+                        &child_path,
                     );
 
                     have_value = false;
@@ -310,6 +348,7 @@ fn discover_array_children(
     begin: usize,
     end: usize,
     child_depth: u16,
+    parent_path: &str,
 ) -> Vec<types::JsonNode> {
     let mut nodes = Vec::with_capacity(64);
 
@@ -350,6 +389,8 @@ fn discover_array_children(
 
             b'}' | b']' => {
                 if depth == 2 && have_value {
+                    let child_path = json_path_index(parent_path, array_index);
+
                     push_array_complex_node(
                         &mut nodes,
                         data,
@@ -357,6 +398,7 @@ fn discover_array_children(
                         i,
                         child_depth,
                         array_index,
+                        &child_path,
                     );
 
                     array_index += 1;
@@ -366,6 +408,8 @@ fn discover_array_children(
                 depth -= 1;
 
                 if depth == 0 && have_value {
+                    let child_path = format!("{}[{}]", parent_path, array_index);
+
                     push_array_value_node(
                         &mut nodes,
                         data,
@@ -373,6 +417,7 @@ fn discover_array_children(
                         i - 1,
                         child_depth,
                         array_index,
+                        &child_path,
                     );
 
                     array_index += 1;
@@ -382,6 +427,8 @@ fn discover_array_children(
 
             b',' => {
                 if depth == 1 && have_value {
+                    let child_path = format!("{}[{}]", parent_path, array_index);
+
                     push_array_value_node(
                         &mut nodes,
                         data,
@@ -389,6 +436,7 @@ fn discover_array_children(
                         i - 1,
                         child_depth,
                         array_index,
+                        &child_path,
                     );
 
                     array_index += 1;
@@ -410,6 +458,25 @@ fn discover_array_children(
     nodes
 }
 
+fn json_path_property(parent: &str, key: &str) -> String {
+    let simple = !key.is_empty()
+        && key
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '$');
+
+    if simple {
+        return format!("{parent}.{key}");
+    } else {
+        let escaped = key.replace('\\', "\\\\").replace('\'', "\\'");
+        return format!("{parent}['{escaped}']");
+    }
+}
+
+#[inline(always)]
+fn json_path_index(parent: &str, index: i32) -> String {
+    format!("{parent}[{index}]")
+}
+
 #[inline(always)]
 fn push_complex_node(
     nodes: &mut Vec<types::JsonNode>,
@@ -419,6 +486,7 @@ fn push_complex_node(
     key_start: usize,
     key_end: usize,
     depth: u16,
+    json_path: &str,
 ) {
     nodes.push(types::JsonNode {
         start: start as u32,
@@ -430,6 +498,8 @@ fn push_complex_node(
         depth,
 
         array_index: -1,
+
+        json_path: json_path.to_string(),
 
         node_type: if unsafe { *data.get_unchecked(start) } == b'{' {
             types::NodeType::Object
@@ -448,6 +518,7 @@ fn push_value_node(
     key_start: usize,
     key_end: usize,
     depth: u16,
+    json_path: &str,
 ) {
     while end > start && is_json_whitespace(unsafe { *data.get_unchecked(end) }) {
         end -= 1;
@@ -456,14 +527,11 @@ fn push_value_node(
     nodes.push(types::JsonNode {
         start: start as u32,
         end: end as u32,
-
         key_start: key_start as u32,
         key_end: key_end as u32,
-
         depth,
-
         array_index: -1,
-
+        json_path: json_path.to_string(),
         node_type: types::NodeType::Value,
     });
 }
@@ -476,6 +544,7 @@ fn push_array_complex_node(
     end: usize,
     depth: u16,
     index: i32,
+    json_path: &str,
 ) {
     nodes.push(types::JsonNode {
         start: start as u32,
@@ -487,6 +556,8 @@ fn push_array_complex_node(
         depth,
 
         array_index: index,
+
+        json_path: json_path.to_string(),
 
         node_type: if unsafe { *data.get_unchecked(start) } == b'{' {
             types::NodeType::Object
@@ -504,6 +575,7 @@ fn push_array_value_node(
     mut end: usize,
     depth: u16,
     index: i32,
+    json_path: &str,
 ) {
     while end > start && is_json_whitespace(unsafe { *data.get_unchecked(end) }) {
         end -= 1;
@@ -519,6 +591,7 @@ fn push_array_value_node(
         depth,
 
         array_index: index,
+        json_path: json_path.to_string(),
 
         node_type: types::NodeType::Value,
     });
@@ -531,7 +604,7 @@ fn is_json_whitespace(c: u8) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::PathBuf;
+    use std::{assert_eq, path::PathBuf};
 
     fn test_file(name: &str) -> PathBuf {
         PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -667,9 +740,12 @@ mod tests {
         let universe_node = &roots[0];
 
         let universe_key = engine.key(universe_node);
+        assert_eq!(universe_node.json_path, "$.universe");
+
         assert_eq!(universe_key, "universe");
 
         let universe_fields = engine.expand_node(universe_node).unwrap();
+
         assert_eq!(universe_fields.len(), 2);
 
         // ===========================================================================
@@ -679,6 +755,7 @@ mod tests {
         let galaxies_node = &universe_fields[0];
 
         assert_eq!(galaxies_node.node_type, types::NodeType::Array);
+        assert_eq!(galaxies_node.json_path, "$.universe.galaxies");
 
         assert_eq!(engine.key(galaxies_node), "galaxies");
 
@@ -693,10 +770,17 @@ mod tests {
 
         assert_eq!(milky_way_node.node_type, types::NodeType::Object);
 
+        assert_eq!(milky_way_node.json_path, "$.universe.galaxies[0]");
         assert_eq!(milky_way_node.array_index, 0);
 
         let milky_way_fields = engine.expand_node(milky_way_node).unwrap();
         assert_eq!(milky_way_fields.len(), 2);
+
+        assert_eq!(milky_way_fields[0].json_path, "$.universe.galaxies[0].name");
+        assert_eq!(
+            milky_way_fields[1].json_path,
+            "$.universe.galaxies[0].systems"
+        );
 
         // ---------------------------------------------------------------------------
         // Milky Way: name
@@ -705,6 +789,7 @@ mod tests {
         let galaxy_name_node = &milky_way_fields[0];
 
         assert_eq!(galaxy_name_node.node_type, types::NodeType::Value);
+        assert_eq!(galaxy_name_node.json_path, "$.universe.galaxies[0].name");
 
         assert_eq!(engine.key(galaxy_name_node), "name");
         assert_eq!(engine.value(galaxy_name_node), "\"Milky Way\"");
@@ -716,6 +801,7 @@ mod tests {
         let systems_node = &milky_way_fields[1];
 
         assert_eq!(systems_node.node_type, types::NodeType::Array);
+        assert_eq!(systems_node.json_path, "$.universe.galaxies[0].systems");
 
         assert_eq!(engine.key(systems_node), "systems");
 
@@ -729,7 +815,10 @@ mod tests {
         let solar_system_node = &systems[0];
 
         assert_eq!(solar_system_node.node_type, types::NodeType::Object);
-
+        assert_eq!(
+            solar_system_node.json_path,
+            "$.universe.galaxies[0].systems[0]"
+        );
         assert_eq!(solar_system_node.array_index, 0);
 
         let solar_system_fields = engine.expand_node(solar_system_node).unwrap();
@@ -742,7 +831,10 @@ mod tests {
 
         let system_name_node = &solar_system_fields[0];
 
-        assert_eq!(system_name_node.node_type, types::NodeType::Value);
+        assert_eq!(
+            system_name_node.json_path,
+            "$.universe.galaxies[0].systems[0].name"
+        );
 
         assert_eq!(engine.key(system_name_node), "name");
         assert_eq!(engine.value(system_name_node), "\"Solar System\"");
@@ -754,7 +846,10 @@ mod tests {
         let star_node = &solar_system_fields[1];
 
         assert_eq!(star_node.node_type, types::NodeType::Object);
-
+        assert_eq!(
+            star_node.json_path,
+            "$.universe.galaxies[0].systems[0].star"
+        );
         assert_eq!(engine.key(star_node), "star");
 
         let star_fields = engine.expand_node(star_node).unwrap();
@@ -771,6 +866,10 @@ mod tests {
         let star_name_node = &star_fields[0];
 
         assert_eq!(star_name_node.node_type, types::NodeType::Value);
+        assert_eq!(
+            star_name_node.json_path,
+            "$.universe.galaxies[0].systems[0].star.name"
+        );
 
         assert_eq!(engine.key(star_name_node), "name");
         assert_eq!(engine.value(star_name_node), "\"Sun\"");
@@ -782,6 +881,10 @@ mod tests {
         let planets_node = &star_fields[1];
 
         assert_eq!(planets_node.node_type, types::NodeType::Array);
+        assert_eq!(
+            planets_node.json_path,
+            "$.universe.galaxies[0].systems[0].star.planets"
+        );
 
         assert_eq!(engine.key(planets_node), "planets");
 
@@ -795,7 +898,10 @@ mod tests {
         let earth_node = &planets[0];
 
         assert_eq!(earth_node.node_type, types::NodeType::Object);
-
+        assert_eq!(
+            earth_node.json_path,
+            "$.universe.galaxies[0].systems[0].star.planets[0]"
+        );
         assert_eq!(earth_node.array_index, 0);
 
         let earth_fields = engine.expand_node(earth_node).unwrap();
@@ -808,6 +914,10 @@ mod tests {
         let planet_name_node = &earth_fields[0];
 
         assert_eq!(planet_name_node.node_type, types::NodeType::Value);
+        assert_eq!(
+            planet_name_node.json_path,
+            "$.universe.galaxies[0].systems[0].star.planets[0].name",
+        );
 
         assert_eq!(engine.key(planet_name_node), "name");
         assert_eq!(engine.value(planet_name_node), "\"Earth\"");
@@ -819,6 +929,10 @@ mod tests {
         let continents_node = &earth_fields[1];
 
         assert_eq!(continents_node.node_type, types::NodeType::Array);
+        assert_eq!(
+            continents_node.json_path,
+            "$.universe.galaxies[0].systems[0].star.planets[0].continents"
+        );
 
         assert_eq!(engine.key(continents_node), "continents");
 
@@ -832,6 +946,10 @@ mod tests {
         let europe_node = &continents[0];
 
         assert_eq!(europe_node.node_type, types::NodeType::Object);
+        assert_eq!(
+            europe_node.json_path,
+            "$.universe.galaxies[0].systems[0].star.planets[0].continents[0]"
+        );
 
         assert_eq!(europe_node.array_index, 0);
 
@@ -845,6 +963,10 @@ mod tests {
         let continent_name_node = &europe_fields[0];
 
         assert_eq!(continent_name_node.node_type, types::NodeType::Value);
+        assert_eq!(
+            continent_name_node.json_path,
+            "$.universe.galaxies[0].systems[0].star.planets[0].continents[0].name",
+        );
 
         assert_eq!(engine.key(continent_name_node), "name");
         assert_eq!(engine.value(continent_name_node), "\"Europe\"");
@@ -856,6 +978,10 @@ mod tests {
         let countries_node = &europe_fields[1];
 
         assert_eq!(countries_node.node_type, types::NodeType::Array);
+        assert_eq!(
+            countries_node.json_path,
+            "$.universe.galaxies[0].systems[0].star.planets[0].continents[0].countries",
+        );
 
         assert_eq!(engine.key(countries_node), "countries");
 
@@ -869,6 +995,10 @@ mod tests {
         let uk_node = &countries[0];
 
         assert_eq!(uk_node.node_type, types::NodeType::Object);
+        assert_eq!(
+            uk_node.json_path,
+            "$.universe.galaxies[0].systems[0].star.planets[0].continents[0].countries[0]"
+        );
 
         assert_eq!(uk_node.array_index, 0);
 
@@ -883,6 +1013,11 @@ mod tests {
 
         assert_eq!(country_name_node.node_type, types::NodeType::Value);
 
+        assert_eq!(
+            country_name_node.json_path,
+            "$.universe.galaxies[0].systems[0].star.planets[0].continents[0].countries[0].name"
+        );
+
         assert_eq!(engine.key(country_name_node), "name");
         assert_eq!(engine.value(country_name_node), "\"UK\"");
 
@@ -893,6 +1028,10 @@ mod tests {
         let cities_node = &uk_fields[1];
 
         assert_eq!(cities_node.node_type, types::NodeType::Array);
+        assert_eq!(
+            cities_node.json_path,
+            "$.universe.galaxies[0].systems[0].star.planets[0].continents[0].countries[0].cities"
+        );
 
         assert_eq!(engine.key(cities_node), "cities");
 
@@ -906,6 +1045,10 @@ mod tests {
         let london_node = &cities[0];
 
         assert_eq!(london_node.node_type, types::NodeType::Object);
+        assert_eq!(
+            london_node.json_path,
+            "$.universe.galaxies[0].systems[0].star.planets[0].continents[0].countries[0].cities[0]"
+        );
 
         assert_eq!(london_node.array_index, 0);
 
@@ -919,6 +1062,10 @@ mod tests {
         let city_name_node = &london_fields[0];
 
         assert_eq!(city_name_node.node_type, types::NodeType::Value);
+        assert_eq!(
+            city_name_node.json_path,
+            "$.universe.galaxies[0].systems[0].star.planets[0].continents[0].countries[0].cities[0].name"
+        );
 
         assert_eq!(engine.key(city_name_node), "name");
         assert_eq!(engine.value(city_name_node), "\"London\"");
@@ -930,6 +1077,10 @@ mod tests {
         let details_node = &london_fields[1];
 
         assert_eq!(details_node.node_type, types::NodeType::Object);
+        assert_eq!(
+            details_node.json_path,
+            "$.universe.galaxies[0].systems[0].star.planets[0].continents[0].countries[0].cities[0].details"
+        );
 
         assert_eq!(engine.key(details_node), "details");
 
@@ -947,6 +1098,10 @@ mod tests {
         let population_node = &detail_fields[0];
 
         assert_eq!(population_node.node_type, types::NodeType::Value);
+        assert_eq!(
+            population_node.json_path,
+            "$.universe.galaxies[0].systems[0].star.planets[0].continents[0].countries[0].cities[0].details.population"
+        );
 
         assert_eq!(engine.key(population_node), "population");
         assert_eq!(engine.value(population_node), "9000000");
@@ -958,6 +1113,10 @@ mod tests {
         let coordinates_node = &detail_fields[1];
 
         assert_eq!(coordinates_node.node_type, types::NodeType::Object);
+        assert_eq!(
+            coordinates_node.json_path,
+            "$.universe.galaxies[0].systems[0].star.planets[0].continents[0].countries[0].cities[0].details.coordinates"
+        );
 
         assert_eq!(engine.key(coordinates_node), "coordinates");
 
@@ -972,6 +1131,10 @@ mod tests {
         let latitude_node = &coordinate_fields[0];
 
         assert_eq!(latitude_node.node_type, types::NodeType::Value);
+        assert_eq!(
+            latitude_node.json_path,
+            "$.universe.galaxies[0].systems[0].star.planets[0].continents[0].countries[0].cities[0].details.coordinates.lat"
+        );
 
         assert_eq!(engine.key(latitude_node), "lat");
         assert_eq!(engine.value(latitude_node), "51.5074");
@@ -983,6 +1146,10 @@ mod tests {
         let longitude_node = &coordinate_fields[1];
 
         assert_eq!(longitude_node.node_type, types::NodeType::Value);
+        assert_eq!(
+            longitude_node.json_path,
+            "$.universe.galaxies[0].systems[0].star.planets[0].continents[0].countries[0].cities[0].details.coordinates.lng"
+        );
 
         assert_eq!(engine.key(longitude_node), "lng");
         assert_eq!(engine.value(longitude_node), "-0.1278");
@@ -994,6 +1161,10 @@ mod tests {
         let landmarks_node = &detail_fields[2];
 
         assert_eq!(landmarks_node.node_type, types::NodeType::Array);
+        assert_eq!(
+            landmarks_node.json_path,
+            "$.universe.galaxies[0].systems[0].star.planets[0].continents[0].countries[0].cities[0].details.landmarks"
+        );
 
         assert_eq!(engine.key(landmarks_node), "landmarks");
 
@@ -1007,6 +1178,10 @@ mod tests {
         let big_ben_node = &landmarks[0];
 
         assert_eq!(big_ben_node.node_type, types::NodeType::Object);
+        assert_eq!(
+            big_ben_node.json_path,
+            "$.universe.galaxies[0].systems[0].star.planets[0].continents[0].countries[0].cities[0].details.landmarks[0]"
+        );
 
         assert_eq!(big_ben_node.array_index, 0);
 
@@ -1021,6 +1196,10 @@ mod tests {
         let big_ben_name_node = &big_ben_fields[0];
 
         assert_eq!(big_ben_name_node.node_type, types::NodeType::Value);
+        assert_eq!(
+            big_ben_name_node.json_path,
+            "$.universe.galaxies[0].systems[0].star.planets[0].continents[0].countries[0].cities[0].details.landmarks[0].name"
+        );
 
         assert_eq!(engine.key(big_ben_name_node), "name");
         assert_eq!(engine.value(big_ben_name_node), "\"Big Ben\"");
@@ -1032,6 +1211,10 @@ mod tests {
         let big_ben_metadata_node = &big_ben_fields[1];
 
         assert_eq!(big_ben_metadata_node.node_type, types::NodeType::Object);
+        assert_eq!(
+            big_ben_metadata_node.json_path,
+            "$.universe.galaxies[0].systems[0].star.planets[0].continents[0].countries[0].cities[0].details.landmarks[0].metadata"
+        );
 
         assert_eq!(engine.key(big_ben_metadata_node), "metadata");
 
@@ -1046,6 +1229,10 @@ mod tests {
         let big_ben_type_node = &big_ben_metadata_fields[0];
 
         assert_eq!(big_ben_type_node.node_type, types::NodeType::Value);
+        assert_eq!(
+            big_ben_type_node.json_path,
+            "$.universe.galaxies[0].systems[0].star.planets[0].continents[0].countries[0].cities[0].details.landmarks[0].metadata.type"
+        );
 
         assert_eq!(engine.key(big_ben_type_node), "type");
         assert_eq!(engine.value(big_ben_type_node), "\"clock tower\"");
@@ -1057,6 +1244,10 @@ mod tests {
         let big_ben_visited_node = &big_ben_metadata_fields[1];
 
         assert_eq!(big_ben_visited_node.node_type, types::NodeType::Value);
+        assert_eq!(
+            big_ben_visited_node.json_path,
+            "$.universe.galaxies[0].systems[0].star.planets[0].continents[0].countries[0].cities[0].details.landmarks[0].metadata.visited"
+        );
 
         assert_eq!(engine.key(big_ben_visited_node), "visited");
         assert_eq!(engine.value(big_ben_visited_node), "true");
@@ -1068,6 +1259,10 @@ mod tests {
         let tower_bridge_node = &landmarks[1];
 
         assert_eq!(tower_bridge_node.node_type, types::NodeType::Object);
+        assert_eq!(
+            tower_bridge_node.json_path,
+            "$.universe.galaxies[0].systems[0].star.planets[0].continents[0].countries[0].cities[0].details.landmarks[1]"
+        );
 
         assert_eq!(tower_bridge_node.array_index, 1);
 
@@ -1082,6 +1277,10 @@ mod tests {
         let tower_bridge_name_node = &tower_bridge_fields[0];
 
         assert_eq!(tower_bridge_name_node.node_type, types::NodeType::Value);
+        assert_eq!(
+            tower_bridge_name_node.json_path,
+            "$.universe.galaxies[0].systems[0].star.planets[0].continents[0].countries[0].cities[0].details.landmarks[1].name"
+        );
 
         assert_eq!(engine.key(tower_bridge_name_node), "name");
 
@@ -1105,12 +1304,39 @@ mod tests {
         assert_eq!(tower_bridge_metadata_fields.len(), 2);
 
         // ---------------------------------------------------------------------------
+        // Tower Bridge: metadata
+        // ---------------------------------------------------------------------------
+
+        let tower_bridge_metadata_node = &tower_bridge_fields[1];
+
+        assert_eq!(
+            tower_bridge_metadata_node.node_type,
+            types::NodeType::Object
+        );
+
+        assert_eq!(
+            tower_bridge_metadata_node.json_path,
+            "$.universe.galaxies[0].systems[0].star.planets[0].continents[0].countries[0].cities[0].details.landmarks[1].metadata"
+        );
+
+        assert_eq!(engine.key(tower_bridge_metadata_node), "metadata");
+
+        let tower_bridge_metadata_fields = engine.expand_node(tower_bridge_metadata_node).unwrap();
+
+        assert_eq!(tower_bridge_metadata_fields.len(), 2);
+
+        // ---------------------------------------------------------------------------
         // Tower Bridge metadata: type
         // ---------------------------------------------------------------------------
 
         let tower_bridge_type_node = &tower_bridge_metadata_fields[0];
 
         assert_eq!(tower_bridge_type_node.node_type, types::NodeType::Value);
+
+        assert_eq!(
+            tower_bridge_type_node.json_path,
+            "$.universe.galaxies[0].systems[0].star.planets[0].continents[0].countries[0].cities[0].details.landmarks[1].metadata.type"
+        );
 
         assert_eq!(engine.key(tower_bridge_type_node), "type");
 
@@ -1124,6 +1350,11 @@ mod tests {
 
         assert_eq!(tower_bridge_visited_node.node_type, types::NodeType::Value);
 
+        assert_eq!(
+            tower_bridge_visited_node.json_path,
+            "$.universe.galaxies[0].systems[0].star.planets[0].continents[0].countries[0].cities[0].details.landmarks[1].metadata.visited"
+        );
+
         assert_eq!(engine.key(tower_bridge_visited_node), "visited");
 
         assert_eq!(engine.value(tower_bridge_visited_node), "false");
@@ -1136,9 +1367,12 @@ mod tests {
 
         assert_eq!(metadata_node.node_type, types::NodeType::Object);
 
+        assert_eq!(metadata_node.json_path, "$.universe.metadata");
+
         assert_eq!(engine.key(metadata_node), "metadata");
 
         let metadata_fields = engine.expand_node(metadata_node).unwrap();
+
         assert_eq!(metadata_fields.len(), 3);
 
         // ---------------------------------------------------------------------------
@@ -1148,6 +1382,8 @@ mod tests {
         let created_at_node = &metadata_fields[0];
 
         assert_eq!(created_at_node.node_type, types::NodeType::Value);
+
+        assert_eq!(created_at_node.json_path, "$.universe.metadata.created_at");
 
         assert_eq!(engine.key(created_at_node), "created_at");
 
@@ -1161,7 +1397,10 @@ mod tests {
 
         assert_eq!(version_node.node_type, types::NodeType::Value);
 
+        assert_eq!(version_node.json_path, "$.universe.metadata.version");
+
         assert_eq!(engine.key(version_node), "version");
+
         assert_eq!(engine.value(version_node), "1");
 
         // ---------------------------------------------------------------------------
@@ -1172,9 +1411,12 @@ mod tests {
 
         assert_eq!(flags_node.node_type, types::NodeType::Object);
 
+        assert_eq!(flags_node.json_path, "$.universe.metadata.flags");
+
         assert_eq!(engine.key(flags_node), "flags");
 
         let flag_fields = engine.expand_node(flags_node).unwrap();
+
         assert_eq!(flag_fields.len(), 3);
 
         // ===========================================================================
@@ -1189,6 +1431,8 @@ mod tests {
 
         assert_eq!(active_node.node_type, types::NodeType::Value);
 
+        assert_eq!(active_node.json_path, "$.universe.metadata.flags.active");
+
         assert_eq!(engine.key(active_node), "active");
         assert_eq!(engine.value(active_node), "true");
 
@@ -1200,6 +1444,13 @@ mod tests {
 
         assert_eq!(archived_node.node_type, types::NodeType::Value);
 
+        assert_eq!(
+            archived_node.json_path,
+            "$.universe.metadata.flags.archived"
+        );
+
+        assert_eq!(engine.key(archived_node), "archived");
+
         assert_eq!(engine.value(archived_node), "false");
 
         // ---------------------------------------------------------------------------
@@ -1209,6 +1460,11 @@ mod tests {
         let experimental_node = &flag_fields[2];
 
         assert_eq!(experimental_node.node_type, types::NodeType::Object);
+
+        assert_eq!(
+            experimental_node.json_path,
+            "$.universe.metadata.flags.experimental"
+        );
 
         assert_eq!(engine.key(experimental_node), "experimental");
 
@@ -1224,6 +1480,11 @@ mod tests {
 
         assert_eq!(feature_a_node.node_type, types::NodeType::Object);
 
+        assert_eq!(
+            feature_a_node.json_path,
+            "$.universe.metadata.flags.experimental.featureA"
+        );
+
         assert_eq!(engine.key(feature_a_node), "featureA");
 
         let feature_a_fields = engine.expand_node(feature_a_node).unwrap();
@@ -1238,7 +1499,13 @@ mod tests {
 
         assert_eq!(feature_a_enabled_node.node_type, types::NodeType::Value);
 
+        assert_eq!(
+            feature_a_enabled_node.json_path,
+            "$.universe.metadata.flags.experimental.featureA.enabled"
+        );
+
         assert_eq!(engine.key(feature_a_enabled_node), "enabled");
+
         assert_eq!(engine.value(feature_a_enabled_node), "true");
 
         // ---------------------------------------------------------------------------
@@ -1248,6 +1515,11 @@ mod tests {
         let feature_a_config_node = &feature_a_fields[1];
 
         assert_eq!(feature_a_config_node.node_type, types::NodeType::Object);
+
+        assert_eq!(
+            feature_a_config_node.json_path,
+            "$.universe.metadata.flags.experimental.featureA.config"
+        );
 
         assert_eq!(engine.key(feature_a_config_node), "config");
 
@@ -1267,6 +1539,11 @@ mod tests {
 
         assert_eq!(threshold_node.node_type, types::NodeType::Value);
 
+        assert_eq!(
+            threshold_node.json_path,
+            "$.universe.metadata.flags.experimental.featureA.config.threshold"
+        );
+
         assert_eq!(engine.key(threshold_node), "threshold");
         assert_eq!(engine.value(threshold_node), "0.75");
 
@@ -1278,9 +1555,15 @@ mod tests {
 
         assert_eq!(modes_node.node_type, types::NodeType::Array);
 
+        assert_eq!(
+            modes_node.json_path,
+            "$.universe.metadata.flags.experimental.featureA.config.modes"
+        );
+
         assert_eq!(engine.key(modes_node), "modes");
 
         let modes = engine.expand_node(modes_node).unwrap();
+
         assert_eq!(modes.len(), 2);
 
         // Modes[0]: auto
@@ -1289,7 +1572,13 @@ mod tests {
 
         assert_eq!(auto_mode_node.node_type, types::NodeType::Value);
 
+        assert_eq!(
+            auto_mode_node.json_path,
+            "$.universe.metadata.flags.experimental.featureA.config.modes[0]"
+        );
+
         assert_eq!(auto_mode_node.array_index, 0);
+
         assert_eq!(engine.value(auto_mode_node), "\"auto\"");
 
         // Modes[1]: manual
@@ -1298,7 +1587,13 @@ mod tests {
 
         assert_eq!(manual_mode_node.node_type, types::NodeType::Value);
 
+        assert_eq!(
+            manual_mode_node.json_path,
+            "$.universe.metadata.flags.experimental.featureA.config.modes[1]"
+        );
+
         assert_eq!(manual_mode_node.array_index, 1);
+
         assert_eq!(engine.value(manual_mode_node), "\"manual\"");
 
         // ---------------------------------------------------------------------------
@@ -1308,6 +1603,11 @@ mod tests {
         let history_node = &config_fields[2];
 
         assert_eq!(history_node.node_type, types::NodeType::Array);
+
+        assert_eq!(
+            history_node.json_path,
+            "$.universe.metadata.flags.experimental.featureA.config.history"
+        );
 
         assert_eq!(engine.key(history_node), "history");
 
@@ -1323,6 +1623,11 @@ mod tests {
 
         assert_eq!(first_history_node.node_type, types::NodeType::Object);
 
+        assert_eq!(
+            first_history_node.json_path,
+            "$.universe.metadata.flags.experimental.featureA.config.history[0]"
+        );
+
         assert_eq!(first_history_node.array_index, 0);
 
         let first_history_fields = engine.expand_node(first_history_node).unwrap();
@@ -1337,6 +1642,11 @@ mod tests {
 
         assert_eq!(first_timestamp_node.node_type, types::NodeType::Value);
 
+        assert_eq!(
+            first_timestamp_node.json_path,
+            "$.universe.metadata.flags.experimental.featureA.config.history[0].timestamp"
+        );
+
         assert_eq!(engine.key(first_timestamp_node), "timestamp");
 
         assert_eq!(engine.value(first_timestamp_node), "\"2026-01-01\"");
@@ -1349,6 +1659,11 @@ mod tests {
 
         assert_eq!(first_history_value_node.node_type, types::NodeType::Value);
 
+        assert_eq!(
+            first_history_value_node.json_path,
+            "$.universe.metadata.flags.experimental.featureA.config.history[0].value"
+        );
+
         assert_eq!(engine.key(first_history_value_node), "value");
 
         assert_eq!(engine.value(first_history_value_node), "0.5");
@@ -1360,6 +1675,11 @@ mod tests {
         let second_history_node = &history_entries[1];
 
         assert_eq!(second_history_node.node_type, types::NodeType::Object);
+
+        assert_eq!(
+            second_history_node.json_path,
+            "$.universe.metadata.flags.experimental.featureA.config.history[1]"
+        );
 
         assert_eq!(second_history_node.array_index, 1);
 
@@ -1375,6 +1695,11 @@ mod tests {
 
         assert_eq!(second_timestamp_node.node_type, types::NodeType::Value);
 
+        assert_eq!(
+            second_timestamp_node.json_path,
+            "$.universe.metadata.flags.experimental.featureA.config.history[1].timestamp"
+        );
+
         assert_eq!(engine.key(second_timestamp_node), "timestamp");
 
         assert_eq!(engine.value(second_timestamp_node), "\"2026-02-01\"");
@@ -1386,6 +1711,11 @@ mod tests {
         let second_history_value_node = &second_history_fields[1];
 
         assert_eq!(second_history_value_node.node_type, types::NodeType::Value);
+
+        assert_eq!(
+            second_history_value_node.json_path,
+            "$.universe.metadata.flags.experimental.featureA.config.history[1].value"
+        );
 
         assert_eq!(engine.key(second_history_value_node), "value");
 
