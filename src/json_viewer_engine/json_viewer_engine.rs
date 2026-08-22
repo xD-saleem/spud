@@ -458,6 +458,8 @@ fn discover_array_children(
     nodes
 }
 
+//TODO: find a way to optimize this. this is currently allocates a new String
+//TODO: create a string at the start and just append the new paths so there'll be one allocated
 fn json_path_property(parent: &str, key: &str) -> String {
     let simple = !key.is_empty()
         && key
