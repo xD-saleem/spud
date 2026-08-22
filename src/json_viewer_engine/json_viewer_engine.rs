@@ -912,7 +912,7 @@ mod tests {
 
         assert_eq!(earth_node.node_type, types::NodeType::Object);
         assert_eq!(
-            planets_node.json_path,
+            earth_node.json_path,
             "$.universe.galaxies[0].systems[0].star.planets[0]"
         );
         assert_eq!(earth_node.array_index, 0);
@@ -942,6 +942,10 @@ mod tests {
         let continents_node = &earth_fields[1];
 
         assert_eq!(continents_node.node_type, types::NodeType::Array);
+        assert_eq!(
+            continents_node.json_path,
+            "$.universe.galaxies[0].systems[0].star.planets[0].continents"
+        );
 
         assert_eq!(engine.key(continents_node), "continents");
 
@@ -955,6 +959,10 @@ mod tests {
         let europe_node = &continents[0];
 
         assert_eq!(europe_node.node_type, types::NodeType::Object);
+        assert_eq!(
+            europe_node.json_path,
+            "$.universe.galaxies[0].systems[0].star.planets[0].continents[0]"
+        );
 
         assert_eq!(europe_node.array_index, 0);
 
@@ -968,6 +976,10 @@ mod tests {
         let continent_name_node = &europe_fields[0];
 
         assert_eq!(continent_name_node.node_type, types::NodeType::Value);
+        assert_eq!(
+            continent_name_node.json_path,
+            "$.universe.galaxies[0].systems[0].star.planets[0].continents[0].name",
+        );
 
         assert_eq!(engine.key(continent_name_node), "name");
         assert_eq!(engine.value(continent_name_node), "\"Europe\"");
@@ -979,6 +991,10 @@ mod tests {
         let countries_node = &europe_fields[1];
 
         assert_eq!(countries_node.node_type, types::NodeType::Array);
+        assert_eq!(
+            countries_node.json_path,
+            "$.universe.galaxies[0].systems[0].star.planets[0].continents[0].countries",
+        );
 
         assert_eq!(engine.key(countries_node), "countries");
 
@@ -992,6 +1008,10 @@ mod tests {
         let uk_node = &countries[0];
 
         assert_eq!(uk_node.node_type, types::NodeType::Object);
+        assert_eq!(
+            uk_node.json_path,
+            "$.universe.galaxies[0].systems[0].star.planets[0].continents[0].countries[0]"
+        );
 
         assert_eq!(uk_node.array_index, 0);
 
@@ -1006,6 +1026,11 @@ mod tests {
 
         assert_eq!(country_name_node.node_type, types::NodeType::Value);
 
+        assert_eq!(
+            country_name_node.json_path,
+            "$.universe.galaxies[0].systems[0].star.planets[0].continents[0].countries[0].name"
+        );
+
         assert_eq!(engine.key(country_name_node), "name");
         assert_eq!(engine.value(country_name_node), "\"UK\"");
 
@@ -1016,6 +1041,10 @@ mod tests {
         let cities_node = &uk_fields[1];
 
         assert_eq!(cities_node.node_type, types::NodeType::Array);
+        assert_eq!(
+            cities_node.json_path,
+            "$.universe.galaxies[0].systems[0].star.planets[0].continents[0].countries[0].cities"
+        );
 
         assert_eq!(engine.key(cities_node), "cities");
 
@@ -1029,6 +1058,10 @@ mod tests {
         let london_node = &cities[0];
 
         assert_eq!(london_node.node_type, types::NodeType::Object);
+        assert_eq!(
+            london_node.json_path,
+            "$.universe.galaxies[0].systems[0].star.planets[0].continents[0].countries[0].cities[0]"
+        );
 
         assert_eq!(london_node.array_index, 0);
 
@@ -1042,6 +1075,10 @@ mod tests {
         let city_name_node = &london_fields[0];
 
         assert_eq!(city_name_node.node_type, types::NodeType::Value);
+        assert_eq!(
+            city_name_node.json_path,
+            "$.universe.galaxies[0].systems[0].star.planets[0].continents[0].countries[0].cities[0].name"
+        );
 
         assert_eq!(engine.key(city_name_node), "name");
         assert_eq!(engine.value(city_name_node), "\"London\"");
@@ -1053,6 +1090,10 @@ mod tests {
         let details_node = &london_fields[1];
 
         assert_eq!(details_node.node_type, types::NodeType::Object);
+        assert_eq!(
+            details_node.json_path,
+            "$.universe.galaxies[0].systems[0].star.planets[0].continents[0].countries[0].cities[0].details"
+        );
 
         assert_eq!(engine.key(details_node), "details");
 
@@ -1070,6 +1111,10 @@ mod tests {
         let population_node = &detail_fields[0];
 
         assert_eq!(population_node.node_type, types::NodeType::Value);
+        assert_eq!(
+            population_node.json_path,
+            "$.universe.galaxies[0].systems[0].star.planets[0].continents[0].countries[0].cities[0].details.population"
+        );
 
         assert_eq!(engine.key(population_node), "population");
         assert_eq!(engine.value(population_node), "9000000");
@@ -1081,6 +1126,10 @@ mod tests {
         let coordinates_node = &detail_fields[1];
 
         assert_eq!(coordinates_node.node_type, types::NodeType::Object);
+        assert_eq!(
+            coordinates_node.json_path,
+            "$.universe.galaxies[0].systems[0].star.planets[0].continents[0].countries[0].cities[0].details.coordinates"
+        );
 
         assert_eq!(engine.key(coordinates_node), "coordinates");
 
@@ -1095,6 +1144,10 @@ mod tests {
         let latitude_node = &coordinate_fields[0];
 
         assert_eq!(latitude_node.node_type, types::NodeType::Value);
+        assert_eq!(
+            latitude_node.json_path,
+            "$.universe.galaxies[0].systems[0].star.planets[0].continents[0].countries[0].cities[0].details.coordinates.lat"
+        );
 
         assert_eq!(engine.key(latitude_node), "lat");
         assert_eq!(engine.value(latitude_node), "51.5074");
@@ -1106,6 +1159,10 @@ mod tests {
         let longitude_node = &coordinate_fields[1];
 
         assert_eq!(longitude_node.node_type, types::NodeType::Value);
+        assert_eq!(
+            longitude_node.json_path,
+            "$.universe.galaxies[0].systems[0].star.planets[0].continents[0].countries[0].cities[0].details.coordinates.lng"
+        );
 
         assert_eq!(engine.key(longitude_node), "lng");
         assert_eq!(engine.value(longitude_node), "-0.1278");
@@ -1117,6 +1174,10 @@ mod tests {
         let landmarks_node = &detail_fields[2];
 
         assert_eq!(landmarks_node.node_type, types::NodeType::Array);
+        assert_eq!(
+            landmarks_node.json_path,
+            "$.universe.galaxies[0].systems[0].star.planets[0].continents[0].countries[0].cities[0].details.landmarks"
+        );
 
         assert_eq!(engine.key(landmarks_node), "landmarks");
 
@@ -1130,6 +1191,10 @@ mod tests {
         let big_ben_node = &landmarks[0];
 
         assert_eq!(big_ben_node.node_type, types::NodeType::Object);
+        assert_eq!(
+            big_ben_node.json_path,
+            "$.universe.galaxies[0].systems[0].star.planets[0].continents[0].countries[0].cities[0].details.landmarks[0]"
+        );
 
         assert_eq!(big_ben_node.array_index, 0);
 
@@ -1144,6 +1209,10 @@ mod tests {
         let big_ben_name_node = &big_ben_fields[0];
 
         assert_eq!(big_ben_name_node.node_type, types::NodeType::Value);
+        assert_eq!(
+            big_ben_name_node.json_path,
+            "$.universe.galaxies[0].systems[0].star.planets[0].continents[0].countries[0].cities[0].details.landmarks[0].name"
+        );
 
         assert_eq!(engine.key(big_ben_name_node), "name");
         assert_eq!(engine.value(big_ben_name_node), "\"Big Ben\"");
@@ -1155,6 +1224,10 @@ mod tests {
         let big_ben_metadata_node = &big_ben_fields[1];
 
         assert_eq!(big_ben_metadata_node.node_type, types::NodeType::Object);
+        assert_eq!(
+            big_ben_metadata_node.json_path,
+            "$.universe.galaxies[0].systems[0].star.planets[0].continents[0].countries[0].cities[0].details.landmarks[0].metadata"
+        );
 
         assert_eq!(engine.key(big_ben_metadata_node), "metadata");
 
@@ -1169,6 +1242,10 @@ mod tests {
         let big_ben_type_node = &big_ben_metadata_fields[0];
 
         assert_eq!(big_ben_type_node.node_type, types::NodeType::Value);
+        assert_eq!(
+            big_ben_type_node.json_path,
+            "$.universe.galaxies[0].systems[0].star.planets[0].continents[0].countries[0].cities[0].details.landmarks[0].metadata.type"
+        );
 
         assert_eq!(engine.key(big_ben_type_node), "type");
         assert_eq!(engine.value(big_ben_type_node), "\"clock tower\"");
@@ -1180,6 +1257,10 @@ mod tests {
         let big_ben_visited_node = &big_ben_metadata_fields[1];
 
         assert_eq!(big_ben_visited_node.node_type, types::NodeType::Value);
+        assert_eq!(
+            big_ben_visited_node.json_path,
+            "$.universe.galaxies[0].systems[0].star.planets[0].continents[0].countries[0].cities[0].details.landmarks[0].metadata.visited"
+        );
 
         assert_eq!(engine.key(big_ben_visited_node), "visited");
         assert_eq!(engine.value(big_ben_visited_node), "true");
@@ -1191,6 +1272,10 @@ mod tests {
         let tower_bridge_node = &landmarks[1];
 
         assert_eq!(tower_bridge_node.node_type, types::NodeType::Object);
+        assert_eq!(
+            tower_bridge_node.json_path,
+            "$.universe.galaxies[0].systems[0].star.planets[0].continents[0].countries[0].cities[0].details.landmarks[1]"
+        );
 
         assert_eq!(tower_bridge_node.array_index, 1);
 
@@ -1205,6 +1290,10 @@ mod tests {
         let tower_bridge_name_node = &tower_bridge_fields[0];
 
         assert_eq!(tower_bridge_name_node.node_type, types::NodeType::Value);
+        assert_eq!(
+            tower_bridge_name_node.json_path,
+            "$.universe.galaxies[0].systems[0].star.planets[0].continents[0].countries[0].cities[0].details.landmarks[1].name"
+        );
 
         assert_eq!(engine.key(tower_bridge_name_node), "name");
 
