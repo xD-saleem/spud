@@ -193,23 +193,6 @@ fn skip_string(data: &[u8], mut i: usize, end: usize) -> usize {
     end
 }
 
-// fn json_path_property(parent: &str, key: &str) -> String {
-//     let simple = !key.is_empty()
-//         && key
-//             .chars()
-//             .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '$');
-//
-//     return format!(
-//         "{}{}",
-//         parent,
-//         if simple {
-//             format!(".{key}")
-//         } else {
-//             format!("['{key}']")
-//         }
-//     );
-// }
-
 #[inline(always)]
 fn discover_object_children(
     data: &[u8],
