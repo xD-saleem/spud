@@ -116,7 +116,7 @@ impl JsonViewerEngine {
         self.discover_children(0, (data.len() - 1) as u32, 0, &root)
     }
 
-    pub fn discover_children(
+    fn discover_children(
         &self,
         begin: u32,
         end: u32,
