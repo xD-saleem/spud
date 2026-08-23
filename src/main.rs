@@ -19,5 +19,11 @@ fn main() -> Result<(), String> {
 
     println!("Discovered {} root node(s)", nodes.len());
 
+    let keyword = "shirt";
+
+    let found_nodes = engine.search_keyword(keyword);
+
+    println!("found keywords for {:?} root node(s)", found_nodes.len());
+
     Ok(())
 }

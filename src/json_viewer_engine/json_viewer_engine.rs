@@ -1,5 +1,6 @@
 use std::{fs::File, vec};
 
+use bstr::ByteSlice;
 use memmap2::Mmap;
 
 use crate::types::types;
@@ -7,7 +8,7 @@ use crate::types::types;
 pub struct JsonViewerEngine {
     file_path: Option<String>,
     mmap: Option<Mmap>,
-    filesize: i64,
+    file_size: usize,
 }
 
 impl JsonViewerEngine {
@@ -15,7 +16,7 @@ impl JsonViewerEngine {
         Self {
             file_path: None,
             mmap: None,
-            filesize: 0,
+            file_size: 0,
         }
     }
 
@@ -45,7 +46,7 @@ impl JsonViewerEngine {
         let metadata = file
             .metadata()
             .map_err(|e| format!("JsonEngine: fstat failed: {e}"))?;
-        //
+
         if metadata.len() == 0 {
             return Err("JsonEngine: File is empty".to_string());
         }
@@ -55,6 +56,7 @@ impl JsonViewerEngine {
         let mmap: Mmap =
             unsafe { Mmap::map(&file).map_err(|e| format!("JsonEngine: mmap failed: {e}"))? };
 
+        self.file_size = mmap.len();
         self.mmap = Some(mmap);
         self.file_path = Some(path.to_string());
 
@@ -97,8 +99,8 @@ impl JsonViewerEngine {
         self.mmap.as_ref().map(|m| &m[..])
     }
 
-    pub fn file_size(&self) -> u64 {
-        self.mmap.as_ref().map_or(0, |m| m.len() as u64)
+    pub fn file_size(&self) -> usize {
+        return self.file_size;
     }
 
     pub fn discover_roots(&self) -> Result<Vec<types::JsonNode>, String> {
@@ -160,6 +162,49 @@ impl JsonViewerEngine {
 
             _ => Ok(Vec::new()),
         }
+    }
+
+    pub fn search_keyword(&self, keyword: &str) -> Vec<types::SearchHit> {
+        let mut search_list = vec![];
+
+        let mmap = match self.mmap.as_deref() {
+            Some(bytes) => bytes,
+            None => return search_list,
+        };
+
+        if keyword.is_empty() {
+            return search_list;
+        }
+
+        //TODO put this in a struct
+        let case_insensitive = true;
+
+        let mut process_match = |index: usize| {
+            let start = index.saturating_sub(10);
+            let end = std::cmp::min(mmap.len(), index + keyword.len() + 10);
+            let _res = mmap.get(start..end);
+
+            let match_start_u32 = start.try_into().unwrap_or_else(|_| {
+                panic!("Match index {} exceeds 4GB (u32 limit)!", start);
+            });
+            let match_end_u32 = end.try_into().unwrap_or_else(|_| {
+                panic!("Match index {} exceeds 4GB (u32 limit)!", end);
+            });
+
+            search_list.push(types::SearchHit {
+                match_start: match_start_u32,
+                match_end: match_end_u32,
+            });
+        };
+
+        if case_insensitive {
+            for index in mmap.find_iter(keyword) {
+                process_match(index);
+            }
+        } else {
+            //TODO
+        }
+        return search_list;
     }
 }
 
@@ -298,7 +343,6 @@ fn discover_object_children(
                         key_start,
                         key_end,
                         child_depth,
-                        //TODO: should we return &str from json_path_property?
                         &json_path,
                     );
 
@@ -1728,5 +1772,19 @@ mod tests {
         // ===========================================================================
 
         engine.close_file();
+    }
+
+    #[test]
+    fn find_keyword() {
+        let mut engine = JsonViewerEngine::new();
+
+        let result = engine.load_file(test_file("deepNest.json").to_str().unwrap());
+        assert!(result.is_ok(), "load_file failed: {:?}", result.err());
+
+        let roots = engine.discover_roots().unwrap();
+        assert_eq!(roots.len(), 2);
+
+        let results = engine.search_keyword("alice");
+        assert_eq!(results.len(), 1);
     }
 }
