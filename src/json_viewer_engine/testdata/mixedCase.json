@@ -1,0 +1,29 @@
+{
+  "USER_SETTINGS": {
+    "accountType": "PREMIUM",
+    "UserName": "johndoe_99",
+    "EMAIL_ADDRESS": "John.Doe@Example.COM"
+  },
+  "SystemStatus": "ACTIVE",
+  "data_payload": [
+    {
+      "itemID": "item_101",
+      "ItemName": "KEYBOARD",
+      "category": "Peripherals",
+      "TAGS": ["Hardware", "KEYWORD_TEST", "input_device"]
+    },
+    {
+      "itemID": "item_102",
+      "ItemName": "Monitor",
+      "category": "DISPLAY",
+      "TAGS": ["hardware", "screen", "Keyword"]
+    }
+  ],
+  "METADATA": {
+    "created_at": "2026-08-25T20:00:00Z",
+    "isSearchable": true,
+    "Keyword": "FOUND_ME",
+    "KEYWORD": "found_me_too",
+    "keyword": "lowercase_match"
+  }
+}
