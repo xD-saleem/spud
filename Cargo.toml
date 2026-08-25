@@ -7,6 +7,8 @@ license = "MIT"
 edition = "2024"
 
 [dependencies]
+aho-corasick = "1.1.5"
+bstr = "1.13.1"
 memmap2 = "0.9"
 
 [build]

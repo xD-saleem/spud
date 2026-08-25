@@ -5,8 +5,15 @@ pub enum NodeType {
     Value,
 }
 
+pub struct SearchHit {
+    // pub node: JsonNode,
+    pub match_start: u32,
+    pub match_end: u32,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct JsonNode {
+    //Should we convert to usize?
     pub start: u32, // First byte of the value
     pub end: u32,   // Last byte of the value
 
