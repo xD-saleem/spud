@@ -19,9 +19,11 @@ fn main() -> Result<(), String> {
 
     println!("Discovered {} root node(s)", nodes.len());
 
-    let keyword = "shirt";
+    let keyword = "Shirt";
 
-    let found_nodes = engine.search_keyword(keyword);
+    //insensitivity (true): Shirt = found keywords for 175192 root node(s) === GOOD
+    //sensitivity (false): Shirt = found keywords for 409349 root node(s) === GOOD
+    let found_nodes = engine.search_keyword(keyword, false);
 
     println!("found keywords for {:?} root node(s)", found_nodes.len());
 

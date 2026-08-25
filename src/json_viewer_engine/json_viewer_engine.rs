@@ -1,5 +1,6 @@
 use std::{fs::File, vec};
 
+use aho_corasick::AhoCorasick;
 use bstr::ByteSlice;
 use memmap2::Mmap;
 
@@ -164,7 +165,7 @@ impl JsonViewerEngine {
         }
     }
 
-    pub fn search_keyword(&self, keyword: &str) -> Vec<types::SearchHit> {
+    pub fn search_keyword(&self, keyword: &str, case_insensitive: bool) -> Vec<types::SearchHit> {
         let mut search_list = vec![];
 
         let mmap = match self.mmap.as_deref() {
@@ -176,33 +177,47 @@ impl JsonViewerEngine {
             return search_list;
         }
 
-        //TODO put this in a struct
-        let case_insensitive = true;
-
-        let mut process_match = |index: usize| {
-            let start = index.saturating_sub(10);
-            let end = std::cmp::min(mmap.len(), index + keyword.len() + 10);
-            let _res = mmap.get(start..end);
-
-            let match_start_u32 = start.try_into().unwrap_or_else(|_| {
-                panic!("Match index {} exceeds 4GB (u32 limit)!", start);
-            });
-            let match_end_u32 = end.try_into().unwrap_or_else(|_| {
-                panic!("Match index {} exceeds 4GB (u32 limit)!", end);
-            });
-
-            search_list.push(types::SearchHit {
-                match_start: match_start_u32,
-                match_end: match_end_u32,
-            });
-        };
-
         if case_insensitive {
             for index in mmap.find_iter(keyword) {
-                process_match(index);
+                let start = index.saturating_sub(10);
+                let end = std::cmp::min(mmap.len(), index + keyword.len() + 10);
+                let _res = mmap.get(start..end);
+
+                let match_start_u32 = start.try_into().unwrap_or_else(|_| {
+                    panic!("Match index {} exceeds 4GB (u32 limit)!", start);
+                });
+                let match_end_u32 = end.try_into().unwrap_or_else(|_| {
+                    panic!("Match index {} exceeds 4GB (u32 limit)!", end);
+                });
+
+                search_list.push(types::SearchHit {
+                    match_start: match_start_u32,
+                    match_end: match_end_u32,
+                });
             }
         } else {
-            //TODO
+            let patterns = &[keyword];
+            let ac = AhoCorasick::builder()
+                .ascii_case_insensitive(true)
+                .build(patterns)
+                .unwrap();
+
+            for mat in ac.find_iter(mmap) {
+                let start = mat.start();
+                let end = mat.end();
+
+                let match_start_u32 = start.try_into().unwrap_or_else(|_| {
+                    panic!("Match index {} exceeds 4GB (u32 limit)!", start);
+                });
+                let match_end_u32 = end.try_into().unwrap_or_else(|_| {
+                    panic!("Match index {} exceeds 4GB (u32 limit)!", end);
+                });
+
+                search_list.push(types::SearchHit {
+                    match_start: match_start_u32,
+                    match_end: match_end_u32,
+                });
+            }
         }
         return search_list;
     }
