@@ -1,10 +1,11 @@
-use std::{fs::File, vec};
+use std::{default, error::Error, fs::File, vec};
 
 use aho_corasick::AhoCorasick;
 use bstr::ByteSlice;
+use csv::Writer;
 use memmap2::Mmap;
 
-use crate::types::types;
+use crate::types::{errors, types};
 
 pub struct JsonViewerEngine {
     file_path: Option<String>,
@@ -163,6 +164,29 @@ impl JsonViewerEngine {
 
             _ => Ok(Vec::new()),
         }
+    }
+
+    pub fn export_to_file(
+        &self,
+        input: &[types::SearchHit],
+        file_type: &types::FileType,
+    ) -> Result<(), Box<dyn Error>> {
+        match file_type {
+            types::FileType::CSV => {
+                let mut wtr = Writer::from_path("foo.csv")?;
+
+                for hit in input {
+                    // self.value(node)
+                    // wtr.serialize(hit)?;
+                }
+
+                wtr.flush()?;
+            }
+            types::FileType::JSON => {}
+            types::FileType::JSONL => {}
+        }
+
+        Ok(())
     }
 
     pub fn search_keyword(&self, keyword: &str, case_insensitive: bool) -> Vec<types::SearchHit> {
@@ -675,6 +699,22 @@ mod tests {
             .join("testdata")
             .join(name)
     }
+
+    // #[test]
+    // fn export_to_csv() {
+    //     let mut engine = JsonViewerEngine::new();
+    //
+    //     let result = engine.load_file(test_file("veryNested.json").to_str().unwrap());
+    //     assert!(result.is_ok(), "load_file failed: {:?}", result.err());
+    //
+    //     let roots = engine.discover_roots().unwrap();
+    //     assert_eq!(roots.len(), 1);
+    //
+    //     let search_results = engine.search_keyword("Earth", true);
+    //
+    //     let result = engine.export_to_file(&search_results, &types::FileType::CSV);
+    //     assert_eq!(result.is_err(), false);
+    // }
 
     #[test]
     fn parse_array() {
