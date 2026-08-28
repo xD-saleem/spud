@@ -1,3 +1,5 @@
+use serde::Serialize;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NodeType {
     Object,
@@ -5,6 +7,13 @@ pub enum NodeType {
     Value,
 }
 
+pub enum FileType {
+    CSV,
+    JSONL,
+    JSON,
+}
+
+#[derive(Serialize)]
 pub struct SearchHit {
     // pub node: JsonNode,
     pub match_start: u32,
