@@ -1,11 +1,11 @@
-use std::{default, error::Error, fs::File, vec};
+use std::{error::Error, fs::File, vec};
 
 use aho_corasick::AhoCorasick;
 use bstr::ByteSlice;
 use csv::Writer;
 use memmap2::Mmap;
 
-use crate::types::{errors, types};
+use crate::types::types;
 
 pub struct JsonViewerEngine {
     file_path: Option<String>,
@@ -175,7 +175,7 @@ impl JsonViewerEngine {
             types::FileType::CSV => {
                 let mut wtr = Writer::from_path("foo.csv")?;
 
-                for hit in input {
+                for _hit in input {
                     // self.value(node)
                     // wtr.serialize(hit)?;
                 }
