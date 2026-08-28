@@ -31,17 +31,28 @@ use json_viewer_engine::JsonViewerEngine;
 //
 //     Ok(())
 // }
-fn main() {
-    // 1. Initialize the native GUI Toolkit application instance
-    let mut app = QGuiApplication::new();
 
-    // 2. Spin up the QML Engine
+// src/main.rs
+mod cxx_bridge;
+
+use cxx_qt_lib::{QGuiApplication, QQmlApplicationEngine, QUrl};
+
+fn main() {
+    let mut app = QGuiApplication::new();
     let mut engine = QQmlApplicationEngine::new();
 
-    // 3. Load your layout interface file
-    engine.as_mut().unwrap().load(&QUrl::from("src/main.qml"));
+    cxx_qt_lib::qml_register_type::<cxx_bridge::qobject::HelloWorld>(
+        "com.example.backend",
+        1,
+        0,
+        "HelloWorld",
+    );
 
-    // 4. Fire up the native application execution event loop
+    // 2. Load your file path
+    if let Some(engine_mut) = engine.as_mut() {
+        engine_mut.load(&QUrl::from("src/main.qml"));
+    }
+
     if let Some(app) = app.as_mut() {
         app.exec();
     }
