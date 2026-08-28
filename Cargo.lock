@@ -512,6 +512,7 @@ dependencies = [
  "cxx-qt-build",
  "cxx-qt-lib",
  "memmap2",
+ "serde",
 ]
 
 [[package]]
