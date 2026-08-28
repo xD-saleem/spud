@@ -1,34 +1,72 @@
-#[cxx_qt::bridge]
-pub mod qobject {
-    unsafe extern "C++" {
-        include!("cxx-qt-lib/qstring.h");
-        type QString = cxx_qt_lib::QString;
-    }
-
-    extern "RustQt" {
-        #[qobject]
-        #[qml_element]
-        #[qproperty(QString, message)]
-        type HelloWorld = super::HelloWorldRust;
-
-        #[qinvokable]
-        fn change_message(self: Pin<&mut HelloWorld>);
-    }
-}
-
-use std::pin::Pin;
-
-#[derive(Default)]
-pub struct HelloWorldRust {
-    pub message: cxx_qt_lib::QString,
-}
-
-impl qobject::HelloWorld {
-    pub fn change_message(mut self: Pin<&mut Self>) {
-        println!("Hello from Rust!");
-
-        let new_msg = cxx_qt_lib::QString::from("You clicked the button! Blazing fast.");
-
-        self.as_mut().set_message(new_msg);
-    }
-}
+// use cxx_qt_lib::{QGuiApplication, QQmlApplicationEngine, QUrl};
+//
+// #[cxx_qt::bridge]
+// mod qobject {
+//     unsafe extern "C++" {
+//         include!("cxx-qt-lib/qstring.h");
+//         type QString = cxx_qt_lib::QString;
+//     }
+//
+//     #[qenum(Greeter)]
+//     pub enum Language {
+//         English,
+//         German,
+//         French,
+//     }
+//
+//     #[qenum(Greeter)]
+//     pub enum Greeting {
+//         Hello,
+//         Bye,
+//     }
+//
+//     unsafe extern "RustQt" {
+//         #[qobject]
+//         #[qml_element]
+//         #[qproperty(Greeting, greeting)]
+//         #[qproperty(Language, language)]
+//         type Greeter = super::GreeterRust;
+//
+//         #[qinvokable]
+//         fn greet(self: &Greeter) -> QString;
+//     }
+// }
+//
+// use qobject::*;
+//
+// impl Greeting {
+//     fn translate(&self, language: Language) -> String {
+//         match (self, language) {
+//             (&Greeting::Hello, Language::English) => "Hello, World!",
+//             (&Greeting::Hello, Language::German) => "Hallo, Welt!",
+//             (&Greeting::Hello, Language::French) => "Bonjour, le monde!",
+//             (&Greeting::Bye, Language::English) => "Bye!",
+//             (&Greeting::Bye, Language::German) => "Auf Wiedersehen!",
+//             (&Greeting::Bye, Language::French) => "Au revoir!",
+//             _ => "🤯",
+//         }
+//         .to_owned()
+//     }
+// }
+//
+// pub struct GreeterRust {
+//     greeting: Greeting,
+//     language: Language,
+// }
+//
+// impl Default for GreeterRust {
+//     fn default() -> Self {
+//         Self {
+//             greeting: Greeting::Hello,
+//             language: Language::English,
+//         }
+//     }
+// }
+//
+// use cxx_qt_lib::QString;
+//
+// impl qobject::Greeter {
+//     fn greet(&self) -> QString {
+//         QString::from(self.greeting.translate(self.language))
+//     }
+// }

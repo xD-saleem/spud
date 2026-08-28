@@ -1,5 +1,7 @@
+use cxx_qt_build::{CxxQtBuilder, QmlModule};
 fn main() {
-    cxx_qt_build::CxxQtBuilder::new()
-        .file("src/cxx_bridge.rs")
+    CxxQtBuilder::new_qml_module(QmlModule::new("com.spud.json").qml_file("qml/main.qml"))
+        .files(["src/main.rs"])
+        .qt_module("Network")
         .build();
 }
