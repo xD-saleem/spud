@@ -7,6 +7,7 @@ use memmap2::Mmap;
 
 use crate::types::types;
 
+#[derive(Default)]
 pub struct JsonViewerEngine {
     file_path: Option<String>,
     mmap: Option<Mmap>,

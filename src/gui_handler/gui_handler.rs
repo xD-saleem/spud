@@ -1,22 +1,22 @@
-use crate::{json_viewer_engine::JsonViewerEngine, types};
+use crate::json_viewer_engine::JsonViewerEngine;
 
-pub struct GuiHandler {
+#[derive(Default)]
+pub struct GuiHandlerRust {
     engine: JsonViewerEngine,
 }
 
-impl GuiHandler {
+impl GuiHandlerRust {
     pub fn new(engine: JsonViewerEngine) -> Self {
-        Self { engine: engine }
+        Self { engine }
     }
 
-    fn load_file(&mut self, file_url: String) {
-        let result = self.engine.load_file(&file_url);
-
-        match result {
-            Ok(_res) => {
-                let res = self.engine.discover_roots();
-
-                let nodes = res.unwrap();
+    pub fn load_file(&mut self, file_url: String) {
+        match self.engine.load_file(&file_url) {
+            Ok(_) => {
+                let nodes = self
+                    .engine
+                    .discover_roots()
+                    .expect("Failed to discover roots");
 
                 println!(
                     "File loaded successfully! Size: {} bytes",
@@ -25,8 +25,9 @@ impl GuiHandler {
 
                 println!("Discovered {} root node(s)", nodes.len());
             }
+
             Err(err) => {
-                panic!("Failed to load file: {err}");
+                eprintln!("Failed to load file: {err}");
             }
         }
     }

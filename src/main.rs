@@ -4,8 +4,6 @@ mod qobject;
 mod types;
 
 use cxx_qt_lib::{QGuiApplication, QQmlApplicationEngine, QUrl};
-use gui_handler::GuiHandler;
-use json_viewer_engine::JsonViewerEngine;
 
 // fn main() -> Result<(), String> {
 //     let mut engine = JsonViewerEngine::new();
@@ -36,8 +34,8 @@ fn main() {
     let mut app = QGuiApplication::new();
     let mut qml_app_engine = QQmlApplicationEngine::new();
 
-    let engine = JsonViewerEngine::new();
-    let mut gui_handler = GuiHandler::new(engine);
+    // let engine = JsonViewerEngine::new();
+    // let mut gui_handler = GuiHandler::new(engine);
 
     if let Some(qml_app_engine) = qml_app_engine.as_mut() {
         qml_app_engine.load(&QUrl::from("qrc:/qt/qml/com/spud/json/qml/main.qml"));
