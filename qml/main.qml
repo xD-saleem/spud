@@ -15,7 +15,7 @@ ApplicationWindow {
         text: "Load JSON"
 
         onClicked: {
-            guiHandler.load_file("file://test.json")
-        }
+    guiHandler.load_file("/home/slim/repos/saleem/rust/spud/test.json")
+}
     }
 }
