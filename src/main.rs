@@ -32,15 +32,12 @@ use json_viewer_engine::JsonViewerEngine;
 //     Ok(())
 // }
 
-// src/main.rs
-//
-
 fn main() {
     let mut app = QGuiApplication::new();
     let mut qml_app_engine = QQmlApplicationEngine::new();
 
-    let mut _engine = JsonViewerEngine::new();
-    let mut _gui_handler = GuiHandler::new();
+    let engine = JsonViewerEngine::new();
+    let mut gui_handler = GuiHandler::new(engine);
 
     if let Some(qml_app_engine) = qml_app_engine.as_mut() {
         qml_app_engine.load(&QUrl::from("qrc:/qt/qml/com/spud/json/qml/main.qml"));
