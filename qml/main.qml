@@ -25,9 +25,9 @@ ApplicationWindow {
     Component.onCompleted: {
         console.log("Auto loading JSON...")
 
-        const testPath =
-            "/home/slim/repos/saleem/rust/spud/src/json_viewer_engine/testdata/veryNested.json"
+        const testPath = "/home/slim/repos/saleem/rust/spud/src/json_viewer_engine/testdata/veryNested.json"
 
+        // const testPath = "/home/slim/repos/saleem/rust/spud/test.json"
         guiHandler.load_file(testPath)
     }
 

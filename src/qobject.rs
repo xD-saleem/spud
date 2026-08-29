@@ -3,6 +3,8 @@ use cxx_qt_lib::QString;
 
 use crate::gui_handler::gui_handler::GuiHandlerRust;
 
+use crate::json_model::json_model::JsonModelRust;
+
 #[cxx_qt::bridge]
 mod qobject {
     unsafe extern "C++" {
@@ -14,10 +16,15 @@ mod qobject {
     extern "RustQt" {
         #[qobject]
         #[qml_element]
+        type JsonModel = super::JsonModelRust;
+
+        #[qobject]
+        #[qml_element]
         type GuiHandler = super::GuiHandlerRust;
 
         #[qinvokable]
         fn load_file(self: Pin<&mut GuiHandler>, path: QString);
+
     }
 }
 
