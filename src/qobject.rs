@@ -1,3 +1,4 @@
+use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
 
 use crate::gui_handler::gui_handler::GuiHandlerRust;
@@ -21,7 +22,7 @@ mod qobject {
 }
 
 impl qobject::GuiHandler {
-    pub fn load_file(self: core::pin::Pin<&mut Self>, path: QString) {
-        println!("I AM CALLING FROM RUST {}", path.to_string());
+    pub fn load_file(mut self: core::pin::Pin<&mut Self>, path: QString) {
+        self.as_mut().rust_mut().load_file(path.to_string());
     }
 }

@@ -15,7 +15,7 @@ ApplicationWindow {
         text: "Load JSON"
 
         onClicked: {
-            guiHandler.load_file("file:///tmp/test.json")
+            guiHandler.load_file("file://test.json")
         }
     }
 }
