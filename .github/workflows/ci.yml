@@ -26,6 +26,14 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.0'
+          cache: true
+          modules: 'qt5compat'
+
       - name: check formatting
         run: cargo fmt -- --check
       - name: Cache Cargo dependencies
@@ -43,6 +51,14 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.0'
+          cache: true
+          modules: 'qt5compat'
+
       - name: Run clippy action
         uses: clechasseur/rs-clippy-check@v5
       - name: Cache Cargo dependencies
