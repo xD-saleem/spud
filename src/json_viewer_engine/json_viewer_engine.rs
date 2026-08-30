@@ -39,12 +39,12 @@ impl JsonViewerEngine {
     }
 
     pub fn load_file(&mut self, file_path: &str) -> Result<(), String> {
-        std::print!("{}", file_path);
-        self.close_file();
-        let path: &str = file_path.as_ref();
+        println!("Opening: {file_path}");
 
-        //TODO avoid unwrap;
-        let file = File::open(path).unwrap();
+        self.close_file();
+
+        let file = File::open(file_path)
+            .map_err(|e| format!("JsonEngine: failed to open '{file_path}': {e}"))?;
 
         let metadata = file
             .metadata()
@@ -54,18 +54,15 @@ impl JsonViewerEngine {
             return Err("JsonEngine: File is empty".to_string());
         }
 
-        // Safety: We treat the file as read-only. Modifying the underlying file on disk
-        // while mapped can cause undefined behavior in safe Rust.
-        let mmap: Mmap =
+        let mmap =
             unsafe { Mmap::map(&file).map_err(|e| format!("JsonEngine: mmap failed: {e}"))? };
 
         self.file_size = mmap.len();
         self.mmap = Some(mmap);
-        self.file_path = Some(path.to_string());
+        self.file_path = Some(file_path.to_string());
 
         Ok(())
     }
-
     pub fn key(&self, node: &types::JsonNode) -> &str {
         let mmap = match self.mmap.as_deref() {
             Some(bytes) => bytes,

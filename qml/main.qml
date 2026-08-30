@@ -21,6 +21,13 @@ ApplicationWindow {
     GuiHandler {
         id: guiHandler
     }
+    JsonModel {
+        id: jsonModel
+    }
+
+    ListView {
+        model: jsonModel
+    }
 
     Component.onCompleted: {
         console.log("Auto loading JSON...")
