@@ -61,13 +61,3 @@ pub enum JsonRoles {
     CopyValueRole,
     CopyableRole,
 }
-
-pub struct ModelRow {
-    pub node: JsonNode,
-    pub display_label: String,
-    pub raw_slice_text: String,
-    pub depth: i32,
-    pub has_children: bool,
-    pub expanded: bool,
-    pub search_hit: bool,
-}
