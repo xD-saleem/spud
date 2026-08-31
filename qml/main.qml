@@ -26,11 +26,21 @@ ApplicationWindow {
         id: jsonModel
     }
 
+    Connections {
+        target: guiHandler
+
+        function onFileLoaded() {
+            console.log("QML GOT FILE LOADED");
+
+            jsonModel.on_file_loaded();
+
+            console.log("QML finished FILE LOADED")
+        }
+    }
+
     Component.onCompleted: {
         console.log("Auto loading JSON...")
-
         const testPath = "/home/slim/repos/saleem/rust/spud/src/json_viewer_engine/testdata/veryNested.json"
-
         // const testPath = "/home/slim/repos/saleem/rust/spud/test.json"
         guiHandler.load_file(testPath)
     }
@@ -315,15 +325,15 @@ ApplicationWindow {
                 //
                 //
 
-    delegate: Rectangle {
-        width: jsonListView.width
-        height: 30
+                delegate: Rectangle {
+                    width: jsonListView.width
+                    height: 30
 
-        Text {
-            anchors.centerIn: parent
-            text: "Row " + index
-        }
-    }
+                    Text {
+                        anchors.centerIn: parent
+                        text: "Row " + index
+                    }
+                }
             }
         }
 

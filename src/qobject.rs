@@ -53,6 +53,10 @@ mod qobject {
         #[cxx_override]
         #[rust_name = "role_names"]
         fn roleNames(&self) -> QHash_i32_QByteArray;
+
+        #[qinvokable]
+        fn on_file_loaded(self: Pin<&mut JsonModel>);
+
     }
 
     unsafe extern "RustQt" {
@@ -61,13 +65,19 @@ mod qobject {
         type GuiHandler = super::GuiHandlerRust;
 
         #[qinvokable]
-        fn load_file(self: Pin<&mut Self>, path: QString);
+        fn load_file(self: Pin<&mut GuiHandler>, path: QString);
+
+        #[qsignal]
+        fn file_loaded(self: Pin<&mut GuiHandler>);
     }
 }
 
 impl qobject::GuiHandler {
     pub fn load_file(mut self: core::pin::Pin<&mut Self>, path: QString) {
         self.as_mut().rust_mut().load_file(path.to_string());
+
+        println!("I WILL BE CALLING FILE LOADED");
+        self.as_mut().file_loaded();
     }
 }
 
@@ -85,5 +95,9 @@ impl qobject::JsonModel {
 
     fn role_names(&self) -> QHash_i32_QByteArray {
         QHash_i32_QByteArray::default()
+    }
+
+    fn on_file_loaded(mut self: core::pin::Pin<&mut Self>) {
+        println!("JsonModel received file_loaded!");
     }
 }
