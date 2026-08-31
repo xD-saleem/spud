@@ -50,3 +50,14 @@ impl Default for JsonNode {
         }
     }
 }
+
+pub enum JsonRoles {
+    // DisplayLabelRole = Qt::UserRole + 1,
+    HasChildrenRole,
+    DepthRole,
+    ExpandedRole,
+    SearchHitRole,
+    HighlightedLabelRole,
+    CopyValueRole,
+    CopyableRole,
+}
