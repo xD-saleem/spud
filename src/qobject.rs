@@ -27,14 +27,6 @@ mod qobject {
         type QHash_i32_QByteArray = cxx_qt_lib::QHash<cxx_qt_lib::QHashPair_i32_QByteArray>;
     }
 
-    // unsafe extern "RustQt" {
-    //     #[qobject]
-    //     #[base = QAbstractListModel]
-    //     #[qml_element]
-    //     type JsonModel = super::JsonModelRust;
-    //
-    // }
-
     unsafe extern "RustQt" {
         #[qobject]
         #[base = QAbstractListModel]
@@ -70,12 +62,6 @@ mod qobject {
 impl qobject::GuiHandler {
     fn load_file(mut self: core::pin::Pin<&mut Self>, path: QString) {
         let _ = self.as_mut().rust_mut().load_file(path.to_string());
-
-        println!("BEFORE SIGNAL");
-
-        // self.as_mut().file_loaded();
-
-        println!("AFTER SIGNAL");
     }
 
     fn row_count(&self, _parent: &QModelIndex) -> i32 {
