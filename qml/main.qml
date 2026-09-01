@@ -18,22 +18,11 @@ ApplicationWindow {
     property string fileSizeString: "Size: ---"
     property string loadTimeString: "Load: ---"
 
-    GuiHandler {
-        id: guiHandler
-    }
+      GuiHandler {
+      id: guiHandler
+  }
 
-    JsonModel {
-        id: jsonModel
-    }
-
-    Connections {
-        target: guiHandler
-
-        function on_file_loaded() {
-            console.log("QML: file_loaded received!");
-            jsonModel.onFileLoaded();
-        }
-    }
+  
 
 Timer {
     interval: 1000
@@ -181,7 +170,7 @@ Timer {
 
                 anchors.fill: parent
 
-                model: jsonModel
+                model: guiHandler
 
                 clip: true
                 currentIndex: -1

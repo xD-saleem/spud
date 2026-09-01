@@ -27,11 +27,22 @@ mod qobject {
         type QHash_i32_QByteArray = cxx_qt_lib::QHash<cxx_qt_lib::QHashPair_i32_QByteArray>;
     }
 
+    // unsafe extern "RustQt" {
+    //     #[qobject]
+    //     #[base = QAbstractListModel]
+    //     #[qml_element]
+    //     type JsonModel = super::JsonModelRust;
+    //
+    // }
+
     unsafe extern "RustQt" {
         #[qobject]
         #[base = QAbstractListModel]
         #[qml_element]
-        type JsonModel = super::JsonModelRust;
+        type GuiHandler = super::GuiHandlerRust;
+
+        #[qinvokable]
+        fn load_file(self: Pin<&mut GuiHandler>, path: QString);
 
         #[cxx_override]
         #[rust_name = "row_count"]
@@ -41,33 +52,18 @@ mod qobject {
         #[rust_name = "data"]
         fn data(&self, index: &QModelIndex, role: i32) -> QVariant;
 
-        #[inherit]
-        #[rust_name = "begin_insert_rows"]
-        fn beginInsertRows(self: Pin<&mut Self>, parent: &QModelIndex, first: i32, last: i32);
-
-        #[inherit]
-        #[rust_name = "end_insert_rows"]
-        fn endInsertRows(self: Pin<&mut Self>);
-
         #[cxx_override]
         #[rust_name = "role_names"]
         fn roleNames(&self) -> QHash_i32_QByteArray;
 
-        #[qinvokable]
-        fn on_file_loaded(self: Pin<&mut JsonModel>);
+        #[inherit]
+        #[rust_name = "begin_reset_model"]
+        fn beginResetModel(self: Pin<&mut Self>);
 
-    }
+        #[inherit]
+        #[rust_name = "end_reset_model"]
+        fn endResetModel(self: Pin<&mut Self>);
 
-    unsafe extern "RustQt" {
-        #[qobject]
-        #[qml_element]
-        type GuiHandler = super::GuiHandlerRust;
-
-        #[qinvokable]
-        fn load_file(self: Pin<&mut GuiHandler>, path: QString);
-
-        #[qsignal]
-        fn file_loaded(self: Pin<&mut GuiHandler>);
     }
 }
 
@@ -77,13 +73,11 @@ impl qobject::GuiHandler {
 
         println!("BEFORE SIGNAL");
 
-        self.as_mut().file_loaded();
+        // self.as_mut().file_loaded();
 
         println!("AFTER SIGNAL");
     }
-}
 
-impl qobject::JsonModel {
     fn row_count(&self, _parent: &QModelIndex) -> i32 {
         println!("row_count() called");
         5
