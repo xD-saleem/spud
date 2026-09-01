@@ -20,22 +20,12 @@ ApplicationWindow {
 
       GuiHandler {
       id: guiHandler
-  }
+      }
 
-  
-
-Timer {
-    interval: 1000
-    running: true
-    repeat: false
-
-    onTriggered: {
-        console.log("Calling load_file...")
-        guiHandler.load_file(
-            "/home/slim/repos/saleem/rust/spud/test.json"
-        )
+    Component.onCompleted: {
+        console.log("Loading JSON...")
+        guiHandler.load_file("/home/slim/repos/saleem/rust/spud/src/json_viewer_engine/testdata/veryNested.json")
     }
-}
 
     header: Column {
         width: parent.width
