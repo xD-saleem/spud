@@ -1,3 +1,5 @@
+use url::Url;
+
 use crate::json_viewer_engine::JsonViewerEngine;
 
 pub struct GuiHandlerRust {
@@ -13,24 +15,33 @@ impl Default for GuiHandlerRust {
 }
 
 impl GuiHandlerRust {
-    pub fn load_file(&mut self, file_url: String) {
-        match self.engine.load_file(&file_url) {
-            Ok(_) => {
-                let nodes = self
-                    .engine
-                    .discover_roots()
-                    .expect("Failed to discover roots");
+    pub fn load_file(&mut self, file_url: String) -> Result<(), String> {
+        let url = Url::parse(&file_url).map_err(|e| format!("Invalid file URL: {e}"))?;
 
-                println!(
-                    "File loaded successfully! Size: {} bytes",
-                    self.engine.file_size()
-                );
+        let path = url
+            .to_file_path()
+            .map_err(|_| "URL is not a valid local file URL".to_string())?;
 
-                println!("Discovered {} root node(s)", nodes.len());
-            }
-            Err(err) => {
-                eprintln!("Failed to load file: {err}");
-            }
-        }
+        let path = path
+            .to_str()
+            .ok_or_else(|| "File path is not valid UTF-8".to_string())?;
+
+        println!("Opening: {path}");
+
+        self.engine.load_file(path)?;
+
+        let nodes = self
+            .engine
+            .discover_roots()
+            .map_err(|e| format!("Failed to discover roots: {e}"))?;
+
+        println!(
+            "File loaded successfully! Size: {} bytes",
+            self.engine.file_size()
+        );
+
+        println!("Discovered {} root node(s)", nodes.len());
+
+        Ok(())
     }
 }

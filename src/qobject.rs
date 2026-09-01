@@ -5,7 +5,6 @@ use crate::gui_handler::gui_handler::GuiHandlerRust;
 
 use crate::json_model::json_model::JsonModelRust;
 use crate::qobject::qobject::{QHash_i32_QByteArray, QModelIndex};
-use crate::types::types::JsonNode;
 
 #[cxx_qt::bridge]
 mod qobject {
@@ -73,11 +72,14 @@ mod qobject {
 }
 
 impl qobject::GuiHandler {
-    pub fn load_file(mut self: core::pin::Pin<&mut Self>, path: QString) {
-        self.as_mut().rust_mut().load_file(path.to_string());
+    fn load_file(mut self: core::pin::Pin<&mut Self>, path: QString) {
+        let _ = self.as_mut().rust_mut().load_file(path.to_string());
 
-        println!("I WILL BE CALLING FILE LOADED");
+        println!("BEFORE SIGNAL");
+
         self.as_mut().file_loaded();
+
+        println!("AFTER SIGNAL");
     }
 }
 

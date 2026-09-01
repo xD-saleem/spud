@@ -29,21 +29,24 @@ ApplicationWindow {
     Connections {
         target: guiHandler
 
-        function onFileLoaded() {
-            console.log("QML GOT FILE LOADED");
-
-            jsonModel.on_file_loaded();
-
-            console.log("QML finished FILE LOADED")
+        function on_file_loaded() {
+            console.log("QML: file_loaded received!");
+            jsonModel.onFileLoaded();
         }
     }
 
-    Component.onCompleted: {
-        console.log("Auto loading JSON...")
-        const testPath = "/home/slim/repos/saleem/rust/spud/src/json_viewer_engine/testdata/veryNested.json"
-        // const testPath = "/home/slim/repos/saleem/rust/spud/test.json"
-        guiHandler.load_file(testPath)
+Timer {
+    interval: 1000
+    running: true
+    repeat: false
+
+    onTriggered: {
+        console.log("Calling load_file...")
+        guiHandler.load_file(
+            "/home/slim/repos/saleem/rust/spud/test.json"
+        )
     }
+}
 
     header: Column {
         width: parent.width
