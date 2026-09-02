@@ -1,5 +1,3 @@
-use url::Url;
-
 use crate::{json_viewer_engine::JsonViewerEngine, types::types::JsonNode};
 
 pub struct GuiHandlerRust {
@@ -33,7 +31,6 @@ impl GuiHandlerRust {
             self.engine.file_size()
         );
 
-        println!("@@@@@ i am finished calling load_file");
         Ok(())
     }
 }
