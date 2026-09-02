@@ -59,15 +59,22 @@ mod qobject {
 
 impl qobject::GuiHandler {
     fn load_file(mut self: core::pin::Pin<&mut Self>, path: QString) {
+        println!("load_file() called");
+        self.as_mut().begin_reset_model();
         let _ = self.as_mut().rust_mut().load_file(path.to_string());
 
-        self.as_mut().begin_reset_model();
+        println!("load_file() end");
+        self.as_mut().end_reset_model();
     }
 
     fn row_count(&self, _parent: &QModelIndex) -> i32 {
         println!("row_count() called");
 
-        self.rust().nodes.len() as i32
+        let count = self.rust().nodes.len() as i32;
+
+        println!("row_count() count {count}");
+
+        return count;
     }
 
     fn data(&self, index: &QModelIndex, role: i32) -> cxx_qt_lib::QVariant {
