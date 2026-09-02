@@ -1,8 +1,9 @@
-use crate::{json_viewer_engine::JsonViewerEngine, types::types::JsonNode};
+use crate::{json_viewer_engine::JsonViewerEngine, types::types::JsonNode, types::types::ModelRow};
 
 pub struct GuiHandlerRust {
     engine: JsonViewerEngine,
     pub nodes: Vec<JsonNode>,
+    pub rows: Vec<ModelRow>,
 }
 
 impl Default for GuiHandlerRust {
@@ -10,6 +11,7 @@ impl Default for GuiHandlerRust {
         Self {
             engine: JsonViewerEngine::new(),
             nodes: vec![],
+            rows: vec![],
         }
     }
 }
@@ -24,7 +26,33 @@ impl GuiHandlerRust {
 
         println!("Discovered {} root node(s)", nodes.len());
 
-        self.nodes = nodes;
+        // self.nodes = nodes;
+
+        for node in nodes {
+            let r = ModelRow {
+                node: node,
+                display_label: todo!(),
+                raw_slice_text: todo!(),
+                has_children: todo!(),
+                expanded: todo!(),
+                search_hit: todo!(),
+                depth: todo!(),
+            };
+            self.rows.push(r);
+        }
+
+        // for (const auto &node : nodes) {
+        //   ModelRow row;
+        //
+        //   row.node = node;
+        //   row.displayLabel = buildLabel(node);
+        //   row.rawSliceText = "";
+        //   row.depth = node.depth;
+        //   row.hasChildren = node.type != JsonNode::Type::Value;
+        //   row.expanded = false;
+        //
+        //   m_rows.push_back(std::move(row));
+        // }
 
         println!(
             "File loaded successfully! Size: {} bytes",

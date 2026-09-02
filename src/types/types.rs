@@ -1,3 +1,4 @@
+use cxx_qt_lib::QString;
 use serde::Serialize;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -18,6 +19,16 @@ pub struct SearchHit {
     // pub node: JsonNode,
     pub match_start: u32,
     pub match_end: u32,
+}
+
+pub struct ModelRow {
+    pub display_label: QString,
+    pub raw_slice_text: QString,
+    pub has_children: bool,
+    pub expanded: bool,
+    pub search_hit: bool,
+    pub depth: i32,
+    pub node: JsonNode,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
