@@ -24,8 +24,11 @@ ApplicationWindow {
 
     Component.onCompleted: {
         console.log("Loading JSON...")
-        guiHandler.load_file("/home/slim/repos/saleem/rust/spud/src/json_viewer_engine/testdata/veryNested.json")
+        // var path = "/home/slim/repos/saleem/rust/spud/src/json_viewer_engine/testdata/veryNested.json"
+        var path = "/home/slim/repos/saleem/rust/spud/test.json"
+        guiHandler.load_file(path)
     }
+
 
     header: Column {
         width: parent.width

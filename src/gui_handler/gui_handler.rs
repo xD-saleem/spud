@@ -18,20 +18,7 @@ impl Default for GuiHandlerRust {
 
 impl GuiHandlerRust {
     pub fn load_file(&mut self, file_url: String) -> Result<(), String> {
-        let url = Url::parse(&file_url).map_err(|e| format!("Invalid file URL: {e}"))?;
-
-        let path = url
-            .to_file_path()
-            .map_err(|_| "URL is not a valid local file URL".to_string())?;
-
-        let path = path
-            .to_str()
-            .ok_or_else(|| "File path is not valid UTF-8".to_string())?;
-
-        println!("Opening: {path}");
-
-        self.engine.load_file(path)?;
-
+        self.engine.load_file(&file_url)?;
         let nodes = self
             .engine
             .discover_roots()
@@ -46,6 +33,7 @@ impl GuiHandlerRust {
             self.engine.file_size()
         );
 
+        println!("@@@@@ i am finished calling load_file");
         Ok(())
     }
 }

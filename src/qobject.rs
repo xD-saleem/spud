@@ -59,9 +59,13 @@ mod qobject {
 
 impl qobject::GuiHandler {
     fn load_file(mut self: core::pin::Pin<&mut Self>, path: QString) {
-        println!("load_file() called");
+        println!("load_file() {}", path.to_string());
         self.as_mut().begin_reset_model();
-        let _ = self.as_mut().rust_mut().load_file(path.to_string());
+
+        let res = self.as_mut().rust_mut().load_file(path.to_string());
+        if let Err(err) = res {
+            panic!("Failed to load file: {}", err);
+        }
 
         println!("load_file() end");
         self.as_mut().end_reset_model();
