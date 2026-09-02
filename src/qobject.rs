@@ -70,68 +70,40 @@ impl qobject::GuiHandler {
         self.rust().nodes.len() as i32
     }
 
-    fn data(&self, index: &QModelIndex, role: i32) -> QVariant {
+    fn data(&self, index: &QModelIndex, role: i32) -> cxx_qt_lib::QVariant {
         if !index.is_valid() || index.row() < 0 {
-            return QVariant::default();
+            return cxx_qt_lib::QVariant::default();
         }
-
-        let row_index = index.row() as usize;
-
-        let row = match self.rust().nodes.get(row_index) {
-            Some(row) => row,
-            None => return cxx_qt_lib::QVariant::default(),
-        };
-
-        match role {
-            // display_label_role => cxx_qt_lib::QVariant::from(&row.display_label),
-
-            // has_children_role => cxx_qt_lib::QVariant::from(row.has_children),
-            // depth_role => cxx_qt_lib::QVariant::from(row.depth),
-
-            // expanded_role => cxx_qt_lib::QVariant::from(row.expanded),
-
-            // search_hit_role => cxx_qt_lib::QVariant::from(row.search_hit),
-
-            // highlighted_label_role => {
-            //     // build_highlighted_label(row)
-            //     cxx_qt_lib::QVariant::default()
-            // }
-
-            // COPY_VALUE_ROLE => QVariant::from(&row.raw_slice_text),
-
-            // COPYABLE_ROLE => QVariant::from(row.node.node_type == NodeType::Value),
-
-            // _ => QVariant::default(),
-        }
+        cxx_qt_lib::QVariant::default()
     }
 
     fn role_names(&self) -> QHash_i32_QByteArray {
         let mut roles = QHash_i32_QByteArray::default();
 
-        roles.insert(DISPLAY_LABEL_ROLE, QByteArray::from("displayLabel"));
-
-        roles.insert(HAS_CHILDREN_ROLE, QByteArray::from("hasChildren"));
-
-        roles.insert(DEPTH_ROLE, QByteArray::from("depth"));
-
-        roles.insert(EXPANDED_ROLE, QByteArray::from("expanded"));
-
-        roles.insert(SEARCH_HIT_ROLE, QByteArray::from("searchHit"));
-
-        roles.insert(HIGHLIGHTED_LABEL_ROLE, QByteArray::from("highlightedLabel"));
-
-        roles.insert(COPY_VALUE_ROLE, QByteArray::from("copyValue"));
-
-        roles.insert(COPYABLE_ROLE, QByteArray::from("copyable"));
+        // roles.insert(DISPLAY_LABEL_ROLE, QByteArray::from("displayLabel"));
+        //
+        // roles.insert(HAS_CHILDREN_ROLE, QByteArray::from("hasChildren"));
+        //
+        // roles.insert(DEPTH_ROLE, QByteArray::from("depth"));
+        //
+        // roles.insert(EXPANDED_ROLE, QByteArray::from("expanded"));
+        //
+        // roles.insert(SEARCH_HIT_ROLE, QByteArray::from("searchHit"));
+        //
+        // roles.insert(HIGHLIGHTED_LABEL_ROLE, QByteArray::from("highlightedLabel"));
+        //
+        // roles.insert(COPY_VALUE_ROLE, QByteArray::from("copyValue"));
+        //
+        // roles.insert(COPYABLE_ROLE, QByteArray::from("copyable"));
 
         roles
     }
 
-    // fn clear(mut self: Pin<&mut Self>) {
-    //     self.as_mut().begin_reset_model();
-    //
-    //     self.as_mut().rust_mut().rows.clear();
-    //
-    //     self.as_mut().end_reset_model();
-    // }
+    fn clear(mut self: core::pin::Pin<&mut Self>) {
+        self.as_mut().begin_reset_model();
+
+        self.as_mut().rust_mut().nodes.clear();
+
+        self.as_mut().end_reset_model();
+    }
 }
