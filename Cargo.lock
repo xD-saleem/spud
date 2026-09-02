@@ -188,28 +188,11 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "af6a52cbe33f8a23c6cc7dafb628819b89af6536102c3976f5efc33a038d4a82"
 dependencies = [
  "cxx",
- "cxx-qt-build 0.10.0",
+ "cxx-qt-build",
  "cxx-qt-macro",
- "qt-build-utils 0.10.0",
+ "qt-build-utils",
  "static_assertions",
  "thiserror",
-]
-
-[[package]]
-name = "cxx-qt-build"
-version = "0.9.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "57aded134d0a8d39ab6d6af639f5cd0f46affd2a6b3d9ae87848fd85113f143c"
-dependencies = [
- "cc",
- "codespan-reporting 0.11.1",
- "cxx-gen",
- "cxx-qt-gen 0.9.1",
- "proc-macro2",
- "qt-build-utils 0.9.1",
- "quote",
- "serde",
- "serde_json",
 ]
 
 [[package]]
@@ -221,27 +204,12 @@ dependencies = [
  "cc",
  "codespan-reporting 0.11.1",
  "cxx-gen",
- "cxx-qt-gen 0.10.0",
+ "cxx-qt-gen",
  "proc-macro2",
- "qt-build-utils 0.10.0",
+ "qt-build-utils",
  "quote",
  "serde",
  "serde_json",
-]
-
-[[package]]
-name = "cxx-qt-gen"
-version = "0.9.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "735d282c0b9cb39db7e55846e7d8f57be6ec3c4edb6037bb04f50caf88a6ee6a"
-dependencies = [
- "clang-format",
- "convert_case",
- "cxx-gen",
- "indoc",
- "proc-macro2",
- "quote",
- "syn 2.0.119",
 ]
 
 [[package]]
@@ -267,8 +235,8 @@ checksum = "1e3c9fea8106d4bbe438d15c1242acd38f4869ca4f6d2a0b19e1f0dbbf23a50e"
 dependencies = [
  "cxx",
  "cxx-qt",
- "cxx-qt-build 0.10.0",
- "qt-build-utils 0.10.0",
+ "cxx-qt-build",
+ "qt-build-utils",
 ]
 
 [[package]]
@@ -277,7 +245,7 @@ version = "0.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cb794f10a4d27bfbd810eb8bf7fd7d9a0b0b5cefcd86a4c7b13ae3f8d4fa0169"
 dependencies = [
- "cxx-qt-gen 0.10.0",
+ "cxx-qt-gen",
  "proc-macro2",
  "quote",
  "syn 2.0.119",
@@ -571,20 +539,6 @@ dependencies = [
 
 [[package]]
 name = "qt-build-utils"
-version = "0.9.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8e575368c069f599b9918e592ce6eb6b4bc04d52b6825f7fcc89500f9e1de96b"
-dependencies = [
- "anyhow",
- "cc",
- "semver",
- "serde",
- "thiserror",
- "which",
-]
-
-[[package]]
-name = "qt-build-utils"
 version = "0.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7c97911f105c362cbc035f631be7b43e44d9bca3a3aed2434260ba896f23d6b4"
@@ -706,7 +660,7 @@ dependencies = [
  "csv",
  "cxx",
  "cxx-qt",
- "cxx-qt-build 0.9.1",
+ "cxx-qt-build",
  "cxx-qt-lib",
  "memmap2",
  "serde",

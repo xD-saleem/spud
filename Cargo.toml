@@ -18,7 +18,7 @@ serde = { version = "1", features = ["derive"] }
 url = "2"
 
 [build-dependencies]
-cxx-qt-build = "0.9.1"
+cxx-qt-build = "0.10.0"
 
 [build]
 rustflags = ["-C", "target-cpu=native"]
