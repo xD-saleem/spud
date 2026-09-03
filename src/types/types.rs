@@ -21,13 +21,24 @@ pub struct SearchHit {
     pub match_end: u32,
 }
 
+const USER_ROLE: i32 = 256;
+pub const DISPLAY_LABEL_ROLE: i32 = USER_ROLE + 1;
+pub const HAS_CHILDREN_ROLE: i32 = USER_ROLE + 2;
+pub const DEPTH_ROLE: i32 = USER_ROLE + 3;
+pub const EXPANDED_ROLE: i32 = USER_ROLE + 4;
+pub const SEARCH_HIT_ROLE: i32 = USER_ROLE + 5;
+pub const HIGHLIGHTED_LABEL_ROLE: i32 = USER_ROLE + 6;
+
+pub const COPY_VALUE_ROLE: i32 = USER_ROLE + 7;
+pub const COPYABLE_ROLE: i32 = USER_ROLE + 8;
+
 pub struct ModelRow {
     pub display_label: QString,
     pub raw_slice_text: QString,
     pub has_children: bool,
     pub expanded: bool,
     pub search_hit: bool,
-    pub depth: i32,
+    pub depth: u16,
     pub node: JsonNode,
 }
 
@@ -42,6 +53,7 @@ pub struct JsonNode {
 
     pub depth: u16,
     pub array_index: i32,
+    //TODO change to type
     pub node_type: NodeType,
 
     pub json_path: String,
@@ -60,15 +72,4 @@ impl Default for JsonNode {
             node_type: NodeType::Value,
         }
     }
-}
-
-pub enum JsonRoles {
-    // DisplayLabelRole = Qt::UserRole + 1,
-    HasChildrenRole,
-    DepthRole,
-    ExpandedRole,
-    SearchHitRole,
-    HighlightedLabelRole,
-    CopyValueRole,
-    CopyableRole,
 }

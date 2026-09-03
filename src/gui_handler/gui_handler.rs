@@ -1,22 +1,62 @@
-use crate::{json_viewer_engine::JsonViewerEngine, types::types::JsonNode, types::types::ModelRow};
+use std::ops::Add;
+
+use cxx_qt_lib::QString;
+
+use crate::{
+    json_viewer_engine::JsonViewerEngine,
+    types::types::{
+        JsonNode, ModelRow,
+        NodeType::{Array, Object, Value},
+    },
+};
 
 pub struct GuiHandlerRust {
     engine: JsonViewerEngine,
-    pub nodes: Vec<JsonNode>,
+    // pub nodes: Vec<JsonNode>,
     pub rows: Vec<ModelRow>,
+
+    pub search_keyword: QString,
 }
 
 impl Default for GuiHandlerRust {
     fn default() -> Self {
         Self {
             engine: JsonViewerEngine::new(),
-            nodes: vec![],
+            search_keyword: "".into(),
+            // nodes: vec![],
             rows: vec![],
         }
     }
 }
 
 impl GuiHandlerRust {
+    fn build_label(&self, node: &JsonNode) -> QString {
+        let mut label;
+        if node.array_index >= 0 {
+            label = QString::from(format!("[{}]", node.array_index));
+        } else {
+            let key_view = self.engine.key(node);
+            //TODO Check if this is expensive.
+            let key = std::str::from_utf8(key_view.as_bytes()).unwrap_or("");
+            label = QString::from(key);
+        }
+
+        match node.node_type {
+            Array => {
+                label = label.add(QString::from(" : [...]"));
+            }
+            Value => {
+                let value_view = self.engine.value(node);
+                let key = std::str::from_utf8(value_view.as_bytes()).unwrap_or("");
+                label = QString::from(key);
+            }
+            Object => {
+                label = label.add(QString::from(" : [...]"));
+            }
+        }
+
+        return label;
+    }
     pub fn load_file(&mut self, file_url: String) -> Result<(), String> {
         self.engine.load_file(&file_url)?;
         let nodes = self
@@ -26,33 +66,23 @@ impl GuiHandlerRust {
 
         println!("Discovered {} root node(s)", nodes.len());
 
-        // self.nodes = nodes;
-
         for node in nodes {
+            let display_label = self.build_label(&node);
+            let has_children = node.node_type != Value;
+            let depth = node.depth;
+
             let r = ModelRow {
-                node: node,
-                display_label: todo!(),
-                raw_slice_text: todo!(),
-                has_children: todo!(),
-                expanded: todo!(),
-                search_hit: todo!(),
-                depth: todo!(),
+                node,
+                display_label,
+                raw_slice_text: "".into(),
+                has_children,
+                expanded: false,
+                search_hit: false,
+                depth,
             };
+
             self.rows.push(r);
         }
-
-        // for (const auto &node : nodes) {
-        //   ModelRow row;
-        //
-        //   row.node = node;
-        //   row.displayLabel = buildLabel(node);
-        //   row.rawSliceText = "";
-        //   row.depth = node.depth;
-        //   row.hasChildren = node.type != JsonNode::Type::Value;
-        //   row.expanded = false;
-        //
-        //   m_rows.push_back(std::move(row));
-        // }
 
         println!(
             "File loaded successfully! Size: {} bytes",

@@ -1,9 +1,19 @@
 use cxx_qt::CxxQtType;
+
+use cxx_qt_lib::QByteArray;
 use cxx_qt_lib::QString;
+use cxx_qt_lib::QVariant;
 
 use crate::gui_handler::gui_handler::GuiHandlerRust;
 
 use crate::qobject::qobject::{QHash_i32_QByteArray, QModelIndex};
+use crate::types::types::DEPTH_ROLE;
+use crate::types::types::DISPLAY_LABEL_ROLE;
+use crate::types::types::EXPANDED_ROLE;
+use crate::types::types::HAS_CHILDREN_ROLE;
+use crate::types::types::HIGHLIGHTED_LABEL_ROLE;
+use crate::types::types::ModelRow;
+use crate::types::types::SEARCH_HIT_ROLE;
 
 #[cxx_qt::bridge]
 mod qobject {
@@ -23,6 +33,7 @@ mod qobject {
 
         include!("cxx-qt-lib/qhash.h");
         type QHash_i32_QByteArray = cxx_qt_lib::QHash<cxx_qt_lib::QHashPair_i32_QByteArray>;
+
     }
 
     unsafe extern "RustQt" {
@@ -74,47 +85,99 @@ impl qobject::GuiHandler {
     fn row_count(&self, _parent: &QModelIndex) -> i32 {
         println!("row_count() called");
 
-        let count = self.rust().nodes.len() as i32;
+        let count = self.rust().rows.len() as i32;
 
         println!("row_count() count {count}");
 
         return count;
     }
 
-    fn data(&self, index: &QModelIndex, role: i32) -> cxx_qt_lib::QVariant {
-        if !index.is_valid() || index.row() < 0 {
-            return cxx_qt_lib::QVariant::default();
+    pub fn data(&self, index: &QModelIndex, role: i32) -> QVariant {
+        let row_idx = index.row();
+        if !index.is_valid() || row_idx < 0 || row_idx >= self.rows.len() as i32 {
+            return QVariant::default(); // Equivalent to returning {}
         }
-        cxx_qt_lib::QVariant::default()
+
+        let row = match self.rows.get(row_idx as usize) {
+            Some(r) => r,
+            None => return QVariant::default(),
+        };
+
+        match role {
+            DISPLAY_LABEL_ROLE => QVariant::from(&row.display_label),
+            HAS_CHILDREN_ROLE => QVariant::from(&row.has_children),
+            DEPTH_ROLE => QVariant::from(&row.depth),
+            EXPANDED_ROLE => QVariant::from(&row.expanded),
+            SEARCH_HIT_ROLE => QVariant::from(&row.search_hit),
+            HIGHLIGHTED_LABEL_ROLE => QVariant::from(&self.build_highlighted_label(row)),
+            _ => QVariant::default(),
+        }
     }
 
     fn role_names(&self) -> QHash_i32_QByteArray {
         let mut roles = QHash_i32_QByteArray::default();
 
-        // roles.insert(DISPLAY_LABEL_ROLE, QByteArray::from("displayLabel"));
-        //
-        // roles.insert(HAS_CHILDREN_ROLE, QByteArray::from("hasChildren"));
-        //
-        // roles.insert(DEPTH_ROLE, QByteArray::from("depth"));
-        //
-        // roles.insert(EXPANDED_ROLE, QByteArray::from("expanded"));
-        //
-        // roles.insert(SEARCH_HIT_ROLE, QByteArray::from("searchHit"));
-        //
-        // roles.insert(HIGHLIGHTED_LABEL_ROLE, QByteArray::from("highlightedLabel"));
-        //
+        roles.insert(DISPLAY_LABEL_ROLE, QByteArray::from("displayLabel"));
+        roles.insert(HAS_CHILDREN_ROLE, QByteArray::from("hasChildren"));
+        roles.insert(DEPTH_ROLE, QByteArray::from("depth"));
+        roles.insert(EXPANDED_ROLE, QByteArray::from("expanded"));
+        roles.insert(SEARCH_HIT_ROLE, QByteArray::from("searchHit"));
+        roles.insert(HIGHLIGHTED_LABEL_ROLE, QByteArray::from("highlightedLabel"));
         // roles.insert(COPY_VALUE_ROLE, QByteArray::from("copyValue"));
-        //
         // roles.insert(COPYABLE_ROLE, QByteArray::from("copyable"));
 
         roles
     }
 
+    fn build_highlighted_label(&self, row: &ModelRow) -> QString {
+        let plain_rust = row.display_label.to_string();
+
+        if !row.search_hit || self.search_keyword.is_empty() {
+            return QString::from(html_escape(&plain_rust));
+        }
+
+        let keyword_rust = self.search_keyword.to_string();
+
+        if let Some(match_index) = plain_rust.to_lowercase().find(&keyword_rust.to_lowercase()) {
+            let before = &plain_rust[..match_index];
+            let matched = &plain_rust[match_index..match_index + keyword_rust.len()];
+            let after = &plain_rust[match_index + keyword_rust.len()..];
+            let highlighted = format!(
+                "{}<span style=\"background-color:#ffd740;color:#000000;\">{}</span>{}",
+                html_escape(before),
+                html_escape(matched),
+                html_escape(after)
+            );
+
+            QString::from(&highlighted)
+        } else {
+            println!(
+                "Keyword not present in label: {} {}",
+                keyword_rust, plain_rust
+            );
+            QString::from(&html_escape(&plain_rust))
+        }
+    }
+
     fn clear(mut self: core::pin::Pin<&mut Self>) {
         self.as_mut().begin_reset_model();
 
-        self.as_mut().rust_mut().nodes.clear();
+        self.as_mut().rust_mut().rows.clear();
 
         self.as_mut().end_reset_model();
     }
+}
+
+fn html_escape(input: &str) -> String {
+    input
+        .chars()
+        .map(|c| match c {
+            '&' => "&amp;".to_string(),
+            '<' => "&lt;".to_string(),
+            '>' => "&gt;".to_string(),
+            '"' => "&quot;".to_string(),
+            '\'' => "&apos;".to_string(),
+            _ => c.to_string(),
+        })
+        .collect()
 }
