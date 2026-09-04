@@ -13,6 +13,7 @@ use crate::types::types::EXPANDED_ROLE;
 use crate::types::types::HAS_CHILDREN_ROLE;
 use crate::types::types::HIGHLIGHTED_LABEL_ROLE;
 use crate::types::types::ModelRow;
+use crate::types::types::NodeType::Value;
 use crate::types::types::SEARCH_HIT_ROLE;
 
 #[cxx_qt::bridge]
@@ -45,6 +46,9 @@ mod qobject {
         #[qinvokable]
         fn load_file(self: Pin<&mut GuiHandler>, path: QString);
 
+        #[qinvokable]
+        fn expand_json_node(self: Pin<&mut GuiHandler>, index: i32);
+
         #[cxx_override]
         #[rust_name = "row_count"]
         fn rowCount(&self, parent: &QModelIndex) -> i32;
@@ -65,6 +69,14 @@ mod qobject {
         #[rust_name = "end_reset_model"]
         fn endResetModel(self: Pin<&mut Self>);
 
+        #[inherit]
+        #[rust_name = "begin_insert_rows"]
+        fn beginInsertRows(self: Pin<&mut Self>, parent: QModelIndex, first: i32, last: i32);
+
+        #[inherit]
+        #[rust_name = "end_insert_rows"]
+        fn endInsertRows(self: Pin<&mut Self>);
+
     }
 }
 
@@ -80,6 +92,87 @@ impl qobject::GuiHandler {
 
         println!("load_file() end");
         self.as_mut().end_reset_model();
+    }
+
+    fn on_add_row(mut self: core::pin::Pin<&mut Self>, target_visual_row: i32, row: ModelRow) {
+        if target_visual_row < 0 {
+            return;
+        }
+
+        let index = target_visual_row as usize;
+
+        if index >= self.rows.len() {
+            return;
+        }
+
+        let insert_index = index + 1;
+
+        self.as_mut().begin_insert_rows(
+            QModelIndex::default(),
+            insert_index as i32,
+            insert_index as i32,
+        );
+
+        self.as_mut().rust_mut().insert_row(insert_index, row);
+
+        self.as_mut().end_insert_rows();
+    }
+
+    fn expand_json_node(mut self: core::pin::Pin<&mut Self>, visual_row: i32) {
+        self.as_mut().begin_reset_model();
+
+        if visual_row < 0 {
+            self.as_mut().end_reset_model();
+            return;
+        }
+
+        let index = visual_row as usize;
+
+        if index >= self.rows.len() {
+            self.as_mut().end_reset_model();
+            return;
+        }
+
+        // TODO: check if we need to use usize everywhere
+        let selected_node = &self.rows[index];
+
+        if selected_node.expanded {
+            self.as_mut().end_reset_model();
+            return; // already expanded
+        }
+
+        let children = match self.engine.expand_node(&selected_node.node) {
+            Ok(children) => children,
+            Err(err) => {
+                eprintln!("Failed to expand node: {}", err);
+                return;
+            }
+        };
+
+        if children.is_empty() {
+            return; // No children
+        }
+
+        let mut insert_row = visual_row;
+
+        for child in children {
+            let display_label = self.build_label(&child);
+            let has_children = child.node_type != Value;
+            let depth = child.depth;
+
+            let r = ModelRow {
+                node: child,
+                display_label,
+                raw_slice_text: "".into(),
+                has_children,
+                expanded: false,
+                search_hit: false,
+                depth,
+            };
+
+            self.as_mut().on_add_row(insert_row, r);
+            insert_row = insert_row + 1;
+        }
     }
 
     fn row_count(&self, _parent: &QModelIndex) -> i32 {
