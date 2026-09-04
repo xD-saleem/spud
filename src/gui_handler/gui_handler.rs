@@ -1,36 +1,94 @@
-use crate::json_viewer_engine::JsonViewerEngine;
+use std::ops::Add;
+
+use cxx_qt_lib::QString;
+
+use crate::{
+    json_viewer_engine::JsonViewerEngine,
+    types::types::{
+        JsonNode, ModelRow,
+        NodeType::{Array, Object, Value},
+    },
+};
 
 pub struct GuiHandlerRust {
     engine: JsonViewerEngine,
+    // pub nodes: Vec<JsonNode>,
+    pub rows: Vec<ModelRow>,
+
+    pub search_keyword: QString,
 }
 
 impl Default for GuiHandlerRust {
     fn default() -> Self {
         Self {
             engine: JsonViewerEngine::new(),
+            search_keyword: "".into(),
+            // nodes: vec![],
+            rows: vec![],
         }
     }
 }
 
 impl GuiHandlerRust {
-    pub fn load_file(&mut self, file_url: String) {
-        match self.engine.load_file(&file_url) {
-            Ok(_) => {
-                let nodes = self
-                    .engine
-                    .discover_roots()
-                    .expect("Failed to discover roots");
+    fn build_label(&self, node: &JsonNode) -> QString {
+        let mut label;
+        if node.array_index >= 0 {
+            label = QString::from(format!("[{}]", node.array_index));
+        } else {
+            let key_view = self.engine.key(node);
+            //TODO Check if this is expensive.
+            let key = std::str::from_utf8(key_view.as_bytes()).unwrap_or("");
+            label = QString::from(key);
+        }
 
-                println!(
-                    "File loaded successfully! Size: {} bytes",
-                    self.engine.file_size()
-                );
-
-                println!("Discovered {} root node(s)", nodes.len());
+        match node.node_type {
+            Array => {
+                label = label.add(QString::from(" : [...]"));
             }
-            Err(err) => {
-                eprintln!("Failed to load file: {err}");
+            Value => {
+                let value_view = self.engine.value(node);
+                let key = std::str::from_utf8(value_view.as_bytes()).unwrap_or("");
+                label = QString::from(key);
+            }
+            Object => {
+                label = label.add(QString::from(" : [...]"));
             }
         }
+
+        return label;
+    }
+    pub fn load_file(&mut self, file_url: String) -> Result<(), String> {
+        self.engine.load_file(&file_url)?;
+        let nodes = self
+            .engine
+            .discover_roots()
+            .map_err(|e| format!("Failed to discover roots: {e}"))?;
+
+        println!("Discovered {} root node(s)", nodes.len());
+
+        for node in nodes {
+            let display_label = self.build_label(&node);
+            let has_children = node.node_type != Value;
+            let depth = node.depth;
+
+            let r = ModelRow {
+                node,
+                display_label,
+                raw_slice_text: "".into(),
+                has_children,
+                expanded: false,
+                search_hit: false,
+                depth,
+            };
+
+            self.rows.push(r);
+        }
+
+        println!(
+            "File loaded successfully! Size: {} bytes",
+            self.engine.file_size()
+        );
+
+        Ok(())
     }
 }

@@ -1,5 +1,4 @@
 mod gui_handler;
-mod json_model;
 mod json_viewer_engine;
 mod qobject;
 mod types;

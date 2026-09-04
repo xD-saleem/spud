@@ -18,22 +18,17 @@ ApplicationWindow {
     property string fileSizeString: "Size: ---"
     property string loadTimeString: "Load: ---"
 
-    GuiHandler {
-        id: guiHandler
-    }
-
-    JsonModel {
-        id: jsonModel
-    }
+      GuiHandler {
+      id: guiHandler
+      }
 
     Component.onCompleted: {
-        console.log("Auto loading JSON...")
-
-        const testPath = "/home/slim/repos/saleem/rust/spud/src/json_viewer_engine/testdata/veryNested.json"
-
-        // const testPath = "/home/slim/repos/saleem/rust/spud/test.json"
-        guiHandler.load_file(testPath)
+        console.log("Loading JSON...")
+        // var path = "/home/slim/repos/saleem/rust/spud/src/json_viewer_engine/testdata/veryNested.json"
+        var path = "/home/slim/repos/saleem/rust/spud/test.json"
+        guiHandler.load_file(path)
     }
+
 
     header: Column {
         width: parent.width
@@ -168,7 +163,7 @@ ApplicationWindow {
 
                 anchors.fill: parent
 
-                model: jsonModel
+                model: guiHandler
 
                 clip: true
                 currentIndex: -1
@@ -178,152 +173,152 @@ ApplicationWindow {
                     policy: ScrollBar.AlwaysOn
                 }
 
+                delegate: Rectangle {
+                    id: rowDelegate
+
+                    required property int index
+                    required property string displayLabel
+                    required property string highlightedLabel
+                    required property int depth
+                    required property bool hasChildren
+                    required property bool expanded
+                    required property bool searchHit
+
+                    width: jsonListView.width
+                    height: 24
+
+                    color: searchHit
+                           ? "#d6d6d6"
+                           : (ListView.isCurrentItem
+                              ? "#cce4f7"
+                              : (index % 2 === 0
+                                 ? "#ffffff"
+                                 : "#f7fbff"))
+
+                    RowLayout {
+                        anchors.fill: parent
+                        spacing: 4
+
+                        Item {
+                            Layout.preferredWidth: 10 + depth * 16
+                            Layout.fillHeight: true
+                        }
+
+                        Item {
+                            Layout.preferredWidth: 18
+                            Layout.fillHeight: true
+
+                            Text {
+                                anchors.centerIn: parent
+
+                                text: hasChildren
+                                      ? (expanded ? "⊟" : "⊞")
+                                      : ""
+
+                                color: "#555555"
+                                font.pixelSize: 14
+
+                                horizontalAlignment: Text.AlignHCenter
+                                verticalAlignment: Text.AlignVCenter
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                enabled: hasChildren
+
+                                onClicked: function(mouse) {
+                                    mouse.accepted = true
+
+                                    if (expanded) {
+                                        // TODO:
+                                        // guiHandler.collapse_json_node(index)
+                                    } else {
+                                        // TODO:
+                                        // guiHandler.expand_json_node(index)
+                                    }
+                                }
+                            }
+                        }
+
+                        Text {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+
+                            text: highlightedLabel
+                            textFormat: Text.RichText
+
+                            font.family: "Consolas"
+                            font.pixelSize: 13
+
+                            color: "#111111"
+                            elide: Text.ElideRight
+
+                            verticalAlignment: Text.AlignVCenter
+                        }
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton
+                        z: -1
+
+                        onClicked: {
+                            jsonListView.currentIndex = index
+
+                            activeJsonPath = "$." + displayLabel
+                            selectedJson = displayLabel
+
+                            console.log("Selected:", displayLabel)
+
+                            if (mouse.button === Qt.RightButton) {
+                                rowContextMenu.popup()
+                            }
+                        }
+                    }
+
+                    Menu {
+                        id: rowContextMenu
+
+                        MenuItem {
+                            text: "Copy Key"
+
+                            onTriggered: {
+                                // TODO:
+                                // guiHandler.copy_text_to_clipboard(false, index)
+                            }
+                        }
+
+                        MenuItem {
+                            text: "Copy Value"
+
+                            onTriggered: {
+                                // TODO:
+                                // guiHandler.copy_text_to_clipboard(true, index)
+                            }
+                        }
+
+                        MenuItem {
+                            text: "Copy Path"
+
+                            onTriggered: {
+                                // TODO:
+                                // guiHandler.copy_json_path(index)
+                            }
+                        }
+                    }
+                }
+
+
+
                 // delegate: Rectangle {
-                //     id: rowDelegate
-                //
-                //     required property int index
-                //     required property string displayLabel
-                //     required property string highlightedLabel
-                //     required property int depth
-                //     required property bool hasChildren
-                //     required property bool expanded
-                //     required property bool searchHit
-                //
                 //     width: jsonListView.width
-                //     height: 24
+                //     height: 30
                 //
-                //     color: searchHit
-                //            ? "#d6d6d6"
-                //            : (ListView.isCurrentItem
-                //               ? "#cce4f7"
-                //               : (index % 2 === 0
-                //                  ? "#ffffff"
-                //                  : "#f7fbff"))
-                //
-                //     RowLayout {
-                //         anchors.fill: parent
-                //         spacing: 4
-                //
-                //         Item {
-                //             Layout.preferredWidth: 10 + depth * 16
-                //             Layout.fillHeight: true
-                //         }
-                //
-                //         Item {
-                //             Layout.preferredWidth: 18
-                //             Layout.fillHeight: true
-                //
-                //             Text {
-                //                 anchors.centerIn: parent
-                //
-                //                 text: hasChildren
-                //                       ? (expanded ? "⊟" : "⊞")
-                //                       : ""
-                //
-                //                 color: "#555555"
-                //                 font.pixelSize: 14
-                //
-                //                 horizontalAlignment: Text.AlignHCenter
-                //                 verticalAlignment: Text.AlignVCenter
-                //             }
-                //
-                //             MouseArea {
-                //                 anchors.fill: parent
-                //                 enabled: hasChildren
-                //
-                //                 onClicked: function(mouse) {
-                //                     mouse.accepted = true
-                //
-                //                     if (expanded) {
-                //                         // TODO:
-                //                         // guiHandler.collapse_json_node(index)
-                //                     } else {
-                //                         // TODO:
-                //                         // guiHandler.expand_json_node(index)
-                //                     }
-                //                 }
-                //             }
-                //         }
-                //
-                //         Text {
-                //             Layout.fillWidth: true
-                //             Layout.fillHeight: true
-                //
-                //             text: highlightedLabel
-                //             textFormat: Text.RichText
-                //
-                //             font.family: "Consolas"
-                //             font.pixelSize: 13
-                //
-                //             color: "#111111"
-                //             elide: Text.ElideRight
-                //
-                //             verticalAlignment: Text.AlignVCenter
-                //         }
-                //     }
-                //
-                //     MouseArea {
-                //         anchors.fill: parent
-                //         acceptedButtons: Qt.LeftButton | Qt.RightButton
-                //         z: -1
-                //
-                //         onClicked: {
-                //             jsonListView.currentIndex = index
-                //
-                //             activeJsonPath = "$." + displayLabel
-                //             selectedJson = displayLabel
-                //
-                //             console.log("Selected:", displayLabel)
-                //
-                //             if (mouse.button === Qt.RightButton) {
-                //                 rowContextMenu.popup()
-                //             }
-                //         }
-                //     }
-                //
-                //     Menu {
-                //         id: rowContextMenu
-                //
-                //         MenuItem {
-                //             text: "Copy Key"
-                //
-                //             onTriggered: {
-                //                 // TODO:
-                //                 // guiHandler.copy_text_to_clipboard(false, index)
-                //             }
-                //         }
-                //
-                //         MenuItem {
-                //             text: "Copy Value"
-                //
-                //             onTriggered: {
-                //                 // TODO:
-                //                 // guiHandler.copy_text_to_clipboard(true, index)
-                //             }
-                //         }
-                //
-                //         MenuItem {
-                //             text: "Copy Path"
-                //
-                //             onTriggered: {
-                //                 // TODO:
-                //                 // guiHandler.copy_json_path(index)
-                //             }
-                //         }
+                //     Text {
+                //         anchors.centerIn: parent
+                //         text: "Row " + index
                 //     }
                 // }
-                //
-                //
-
-    delegate: Rectangle {
-        width: jsonListView.width
-        height: 30
-
-        Text {
-            anchors.centerIn: parent
-            text: "Row " + index
-        }
-    }
             }
         }
 
