@@ -233,8 +233,7 @@ ApplicationWindow {
                                         // TODO:
                                         // guiHandler.collapse_json_node(index)
                                     } else {
-                                        // TODO:
-                                        // guiHandler.expand_json_node(index)
+                                        guiHandler.expand_json_node(index)
                                     }
                                 }
                             }

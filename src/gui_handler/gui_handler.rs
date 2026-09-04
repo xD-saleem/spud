@@ -11,10 +11,8 @@ use crate::{
 };
 
 pub struct GuiHandlerRust {
-    engine: JsonViewerEngine,
-    // pub nodes: Vec<JsonNode>,
+    pub engine: JsonViewerEngine,
     pub rows: Vec<ModelRow>,
-
     pub search_keyword: QString,
 }
 
@@ -23,14 +21,17 @@ impl Default for GuiHandlerRust {
         Self {
             engine: JsonViewerEngine::new(),
             search_keyword: "".into(),
-            // nodes: vec![],
             rows: vec![],
         }
     }
 }
 
 impl GuiHandlerRust {
-    fn build_label(&self, node: &JsonNode) -> QString {
+    pub fn insert_row(&mut self, index: usize, row: ModelRow) {
+        self.rows.insert(index, row);
+    }
+
+    pub fn build_label(&self, node: &JsonNode) -> QString {
         let mut label;
         if node.array_index >= 0 {
             label = QString::from(format!("[{}]", node.array_index));
