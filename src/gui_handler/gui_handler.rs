@@ -45,9 +45,8 @@ impl GuiHandlerRust {
             label = QString::from(format!("[{}]", node.array_index));
         } else {
             let key_view = self.engine.key(node);
-            //TODO Check if this is expensive.
-            let key = std::str::from_utf8(key_view.as_bytes()).unwrap_or("");
-            label = QString::from(key);
+            //TODO add validation
+            label = QString::from(key_view);
         }
 
         match node.node_type {
@@ -56,8 +55,8 @@ impl GuiHandlerRust {
             }
             Value => {
                 let value_view = self.engine.value(node);
-                let key = std::str::from_utf8(value_view.as_bytes()).unwrap_or("");
-                label = QString::from(key);
+                let key_view = self.engine.key(node);
+                label = QString::from(format!("{} : {}", key_view, value_view));
             }
             Object => {
                 label = label.add(QString::from(" : [...]"));
