@@ -66,7 +66,12 @@ impl GuiHandlerRust {
         return label;
     }
     pub fn load_file(&mut self, file_url: String) -> Result<(), String> {
-        self.engine.load_file(&file_url)?;
+        let mut url = file_url.to_owned();
+        if url.contains("file://") {
+            url = file_url.replace("file://", "");
+        }
+
+        self.engine.load_file(&url)?;
         let nodes = self
             .engine
             .discover_roots()
