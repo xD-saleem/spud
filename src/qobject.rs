@@ -136,8 +136,6 @@ impl qobject::GuiHandler {
         // TODO: check if we need to use usize everywhere
         let selected_node = &self.rows[index];
 
-        std::println!("@@@@ {}", selected_node.expanded);
-
         if selected_node.expanded {
             self.as_mut().end_reset_model();
             return; // already expanded
