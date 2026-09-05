@@ -178,31 +178,22 @@ impl qobject::GuiHandler {
     }
 
     fn expand_json_node(mut self: core::pin::Pin<&mut Self>, visual_row: i32) {
-        println!("@@@@@@@@@@ trying to expand");
-
         self.as_mut().begin_reset_model();
 
         if visual_row < 0 {
-            // self.as_mut().end_reset_model();
             return;
         }
 
         let index = visual_row as usize;
 
         if index >= self.rows.len() {
-            // self.as_mut().end_reset_model();
             return;
         }
 
         // TODO: check if we need to use usize everywhere
         let selected_node = &self.rows[index];
 
-        println!(
-            "@@@@@@@@@@ expanding is node already expanded: {:?}",
-            selected_node.expanded
-        );
         if selected_node.expanded {
-            // self.as_mut().end_reset_model();
             return; // already expanded
         }
 
