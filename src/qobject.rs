@@ -136,6 +136,8 @@ impl qobject::GuiHandler {
         // TODO: check if we need to use usize everywhere
         let selected_node = &self.rows[index];
 
+        std::println!("@@@@ {}", selected_node.expanded);
+
         if selected_node.expanded {
             self.as_mut().end_reset_model();
             return; // already expanded
@@ -173,6 +175,9 @@ impl qobject::GuiHandler {
             self.as_mut().on_add_row(insert_row, r);
             insert_row = insert_row + 1;
         }
+
+        // self.as_mut().mark_as_expanded(index, true);
+        self.mark_as_expanded(index, true);
     }
 
     fn row_count(&self, _parent: &QModelIndex) -> i32 {
