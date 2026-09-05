@@ -24,8 +24,6 @@ mod qobject {
         include!("cxx-qt-lib/qmodelindex.h");
         type QModelIndex = cxx_qt_lib::QModelIndex;
 
-        // type QVector_i32 = cxx_qt_lib::QVector2D;
-
         type QString = cxx_qt_lib::QString;
 
         include!(<QtCore/QAbstractListModel>);
@@ -89,16 +87,6 @@ mod qobject {
         #[inherit]
         #[rust_name = "end_remove_rows"]
         fn endRemoveRows(self: Pin<&mut Self>);
-
-        #[inherit]
-        #[rust_name = "data_changed"]
-        fn dataChanged(
-            self: Pin<&mut Self>,
-            top_left: QModelIndex,
-            bottom_right: QModelIndex,
-            // roles: QVector_i32,
-        );
-
     }
 }
 
@@ -307,11 +295,9 @@ impl qobject::GuiHandler {
     }
 
     fn clear(mut self: core::pin::Pin<&mut Self>) {
-        // self.as_mut().begin_reset_model();
-
+        self.as_mut().begin_reset_model();
         self.as_mut().rust_mut().rows.clear();
-
-        // self.as_mut().end_reset_model();
+        self.as_mut().end_reset_model();
     }
 }
 
