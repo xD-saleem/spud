@@ -93,6 +93,8 @@ mod qobject {
 impl qobject::GuiHandler {
     fn load_file(mut self: core::pin::Pin<&mut Self>, path: QString) {
         println!("load_file() {}", path.to_string());
+        self.as_mut().clear();
+
         self.as_mut().begin_reset_model();
 
         let res = self.as_mut().rust_mut().load_file(path.to_string());
