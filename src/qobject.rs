@@ -173,6 +173,8 @@ impl qobject::GuiHandler {
             self.as_mut().on_add_row(insert_row, r);
             insert_row = insert_row + 1;
         }
+
+        self.as_mut().rust_mut().mark_as_expanded(index, true);
     }
 
     fn row_count(&self, _parent: &QModelIndex) -> i32 {

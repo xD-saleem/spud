@@ -31,6 +31,10 @@ impl GuiHandlerRust {
         self.rows.insert(index, row);
     }
 
+    pub fn mark_as_expanded(&mut self, index: usize, expanded: bool) {
+        self.rows[index].expanded = expanded
+    }
+
     pub fn build_label(&self, node: &JsonNode) -> QString {
         let mut label;
         if node.array_index >= 0 {
