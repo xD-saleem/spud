@@ -35,6 +35,11 @@ mod qobject {
         include!("cxx-qt-lib/qhash.h");
         type QHash_i32_QByteArray = cxx_qt_lib::QHash<cxx_qt_lib::QHashPair_i32_QByteArray>;
 
+        include!("QGuiApplication");
+        include!("QClipboard");
+
+        type QGuiApplication;
+        type QClipboard;
     }
 
     unsafe extern "RustQt" {
@@ -51,6 +56,9 @@ mod qobject {
 
         #[qinvokable]
         fn collapse_json_node(self: Pin<&mut GuiHandler>, index: i32);
+
+        #[qinvokable]
+        fn copy_text_to_clipboard(self: Pin<&mut GuiHandler>, is: bool, index: i32);
 
         #[cxx_override]
         #[rust_name = "row_count"]
@@ -87,6 +95,7 @@ mod qobject {
         #[inherit]
         #[rust_name = "end_remove_rows"]
         fn endRemoveRows(self: Pin<&mut Self>);
+
     }
 }
 
@@ -104,6 +113,33 @@ impl qobject::GuiHandler {
 
         println!("load_file() end");
         self.as_mut().end_reset_model();
+    }
+
+    fn copy_text_to_clipboard(
+        mut self: core::pin::Pin<&mut Self>,
+        is_value_copy: bool,
+        target_visual_row: i32,
+    ) {
+        if target_visual_row < 0 {
+            return;
+        }
+
+        let index = target_visual_row as usize;
+
+        if index >= self.rows.len() {
+            return;
+        }
+
+        let node = self.rows[target_visual_row as usize].node;
+
+        let mut text = "";
+        if is_value_copy {
+            text = self.engine.value(&node)
+        } else {
+            text = self.engine.key(&node)
+        }
+
+        setClipboardText(&text);
     }
 
     fn on_add_row(mut self: core::pin::Pin<&mut Self>, target_visual_row: i32, row: ModelRow) {

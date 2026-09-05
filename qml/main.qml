@@ -281,8 +281,7 @@ ApplicationWindow {
                             text: "Copy Key"
 
                             onTriggered: {
-                                // TODO:
-                                // guiHandler.copy_text_to_clipboard(false, index)
+                                guiHandler.copy_text_to_clipboard(false, index)
                             }
                         }
 
