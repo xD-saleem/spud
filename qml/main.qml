@@ -24,8 +24,8 @@ ApplicationWindow {
 
     Component.onCompleted: {
         console.log("Loading JSON...")
-        // var path = "/home/slim/repos/saleem/rust/spud/src/json_viewer_engine/testdata/veryNested.json"
-        var path = "/home/slim/repos/saleem/rust/spud/test.json"
+        var path = "/home/slim/repos/saleem/rust/spud/src/json_viewer_engine/testdata/veryNested.json"
+        // var path = "/home/slim/repos/saleem/rust/spud/test.json"
         guiHandler.load_file(path)
     }
 
@@ -230,8 +230,7 @@ ApplicationWindow {
                                     mouse.accepted = true
 
                                     if (expanded) {
-                                        // TODO:
-                                        // guiHandler.collapse_json_node(index)
+                                        guiHandler.collapse_json_node(index)
                                     } else {
                                         guiHandler.expand_json_node(index)
                                     }

@@ -31,6 +31,10 @@ impl GuiHandlerRust {
         self.rows.insert(index, row);
     }
 
+    pub fn remove_rows(&mut self, start_index: usize, end_index: usize) {
+        self.rows.drain(start_index..end_index);
+    }
+
     pub fn mark_as_expanded(&mut self, index: usize, expanded: bool) {
         self.rows[index].expanded = expanded
     }
