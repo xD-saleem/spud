@@ -49,6 +49,9 @@ mod qobject {
         #[qinvokable]
         fn expand_json_node(self: Pin<&mut GuiHandler>, index: i32);
 
+        #[qinvokable]
+        fn collapse_json_node(self: Pin<&mut GuiHandler>, index: i32);
+
         #[cxx_override]
         #[rust_name = "row_count"]
         fn rowCount(&self, parent: &QModelIndex) -> i32;
@@ -77,6 +80,13 @@ mod qobject {
         #[rust_name = "end_insert_rows"]
         fn endInsertRows(self: Pin<&mut Self>);
 
+        #[inherit]
+        #[rust_name = "begin_remove_rows"]
+        fn beginRemoveRows(self: Pin<&mut Self>, parent: QModelIndex, first: i32, last: i32);
+
+        #[inherit]
+        #[rust_name = "end_remove_rows"]
+        fn endRemoveRows(self: Pin<&mut Self>);
     }
 }
 
@@ -118,18 +128,53 @@ impl qobject::GuiHandler {
         self.as_mut().end_insert_rows();
     }
 
+    fn collapse_json_node(mut self: core::pin::Pin<&mut Self>, visual_row: i32) {
+        self.as_mut().begin_reset_model();
+        if visual_row < 0 {
+            return;
+        }
+
+        let visual_row = visual_row as usize;
+
+        if visual_row >= self.rows.len() {
+            return;
+        }
+
+        let parent_depth = self.rows[visual_row].depth;
+
+        let first = visual_row + 1;
+        let mut last = first;
+
+        while last < self.rows.len() && self.rows[last].depth > parent_depth {
+            last += 1;
+        }
+
+        if last == first {
+            return;
+        }
+
+        self.as_mut()
+            .begin_remove_rows(QModelIndex::default(), first as i32, (last - 1) as i32);
+
+        self.as_mut().rust_mut().remove_rows(first, last);
+
+        self.as_mut().end_remove_rows();
+
+        self.as_mut().rust_mut().mark_as_expanded(visual_row, false);
+
+        self.as_mut().end_reset_model();
+    }
+
     fn expand_json_node(mut self: core::pin::Pin<&mut Self>, visual_row: i32) {
         self.as_mut().begin_reset_model();
 
         if visual_row < 0 {
-            self.as_mut().end_reset_model();
             return;
         }
 
         let index = visual_row as usize;
 
         if index >= self.rows.len() {
-            self.as_mut().end_reset_model();
             return;
         }
 
@@ -137,7 +182,6 @@ impl qobject::GuiHandler {
         let selected_node = &self.rows[index];
 
         if selected_node.expanded {
-            self.as_mut().end_reset_model();
             return; // already expanded
         }
 
@@ -175,16 +219,12 @@ impl qobject::GuiHandler {
         }
 
         self.as_mut().rust_mut().mark_as_expanded(index, true);
+
+        self.as_mut().end_reset_model();
     }
 
     fn row_count(&self, _parent: &QModelIndex) -> i32 {
-        println!("row_count() called");
-
-        let count = self.rust().rows.len() as i32;
-
-        println!("row_count() count {count}");
-
-        return count;
+        self.rust().rows.len() as i32
     }
 
     pub fn data(&self, index: &QModelIndex, role: i32) -> QVariant {
@@ -256,9 +296,7 @@ impl qobject::GuiHandler {
 
     fn clear(mut self: core::pin::Pin<&mut Self>) {
         self.as_mut().begin_reset_model();
-
         self.as_mut().rust_mut().rows.clear();
-
         self.as_mut().end_reset_model();
     }
 }
