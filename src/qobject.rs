@@ -7,13 +7,13 @@ use cxx_qt_lib::QVariant;
 use crate::gui_handler::gui_handler::GuiHandlerRust;
 
 use crate::qobject::qobject::{QHash_i32_QByteArray, QModelIndex};
-use crate::types::types::ModelRow;
-use crate::types::types::NodeType::Value;
 use crate::types::types::DEPTH_ROLE;
 use crate::types::types::DISPLAY_LABEL_ROLE;
 use crate::types::types::EXPANDED_ROLE;
 use crate::types::types::HAS_CHILDREN_ROLE;
 use crate::types::types::HIGHLIGHTED_LABEL_ROLE;
+use crate::types::types::ModelRow;
+use crate::types::types::NodeType::Value;
 use crate::types::types::SEARCH_HIT_ROLE;
 
 #[cxx_qt::bridge]
@@ -141,6 +141,7 @@ impl qobject::GuiHandler {
     }
 
     fn collapse_json_node(mut self: core::pin::Pin<&mut Self>, visual_row: i32) {
+        self.as_mut().begin_reset_model();
         if visual_row < 0 {
             return;
         }
@@ -164,38 +165,44 @@ impl qobject::GuiHandler {
             return;
         }
 
-        self.as_mut().rust_mut().mark_as_expanded(visual_row, false);
-
-        // data_changed(visual_row, visual_row);
-
         self.as_mut()
             .begin_remove_rows(QModelIndex::default(), first as i32, (last - 1) as i32);
 
         self.as_mut().rust_mut().remove_rows(first, last);
 
         self.as_mut().end_remove_rows();
+
+        self.as_mut().rust_mut().mark_as_expanded(visual_row, false);
+
+        self.as_mut().end_reset_model();
     }
 
     fn expand_json_node(mut self: core::pin::Pin<&mut Self>, visual_row: i32) {
+        println!("@@@@@@@@@@ trying to expand");
+
         self.as_mut().begin_reset_model();
 
         if visual_row < 0 {
-            self.as_mut().end_reset_model();
+            // self.as_mut().end_reset_model();
             return;
         }
 
         let index = visual_row as usize;
 
         if index >= self.rows.len() {
-            self.as_mut().end_reset_model();
+            // self.as_mut().end_reset_model();
             return;
         }
 
         // TODO: check if we need to use usize everywhere
         let selected_node = &self.rows[index];
 
+        println!(
+            "@@@@@@@@@@ expanding is node already expanded: {:?}",
+            selected_node.expanded
+        );
         if selected_node.expanded {
-            self.as_mut().end_reset_model();
+            // self.as_mut().end_reset_model();
             return; // already expanded
         }
 
@@ -233,6 +240,8 @@ impl qobject::GuiHandler {
         }
 
         self.as_mut().rust_mut().mark_as_expanded(index, true);
+
+        self.as_mut().end_reset_model();
     }
 
     fn row_count(&self, _parent: &QModelIndex) -> i32 {
@@ -307,11 +316,11 @@ impl qobject::GuiHandler {
     }
 
     fn clear(mut self: core::pin::Pin<&mut Self>) {
-        self.as_mut().begin_reset_model();
+        // self.as_mut().begin_reset_model();
 
         self.as_mut().rust_mut().rows.clear();
 
-        self.as_mut().end_reset_model();
+        // self.as_mut().end_reset_model();
     }
 }
 

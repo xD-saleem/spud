@@ -229,6 +229,7 @@ ApplicationWindow {
                                 onClicked: function(mouse) {
                                     mouse.accepted = true
 
+                                    console.log("@@@@@ expanded in qml", expanded);
                                     if (expanded) {
                                         guiHandler.collapse_json_node(index)
                                     } else {
