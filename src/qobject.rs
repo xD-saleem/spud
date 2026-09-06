@@ -12,6 +12,7 @@ use crate::types::types::DISPLAY_LABEL_ROLE;
 use crate::types::types::EXPANDED_ROLE;
 use crate::types::types::HAS_CHILDREN_ROLE;
 use crate::types::types::HIGHLIGHTED_LABEL_ROLE;
+use crate::types::types::JsonNode;
 use crate::types::types::ModelRow;
 use crate::types::types::NodeType::Value;
 use crate::types::types::SEARCH_HIT_ROLE;
@@ -35,6 +36,8 @@ mod qobject {
         include!("cxx-qt-lib/qhash.h");
         type QHash_i32_QByteArray = cxx_qt_lib::QHash<cxx_qt_lib::QHashPair_i32_QByteArray>;
 
+        include!("setClipboard.hpp");
+        fn set_clipboard_text(text: &QString);
     }
 
     unsafe extern "RustQt" {
@@ -51,6 +54,12 @@ mod qobject {
 
         #[qinvokable]
         fn collapse_json_node(self: Pin<&mut GuiHandler>, index: i32);
+
+        #[qinvokable]
+        fn copy_text_to_clipboard(self: Pin<&mut GuiHandler>, is_value: bool, index: i32);
+
+        #[qinvokable]
+        fn copy_path_to_clipboard(self: Pin<&mut GuiHandler>, index: i32);
 
         #[cxx_override]
         #[rust_name = "row_count"]
@@ -87,6 +96,7 @@ mod qobject {
         #[inherit]
         #[rust_name = "end_remove_rows"]
         fn endRemoveRows(self: Pin<&mut Self>);
+
     }
 }
 
@@ -104,6 +114,54 @@ impl qobject::GuiHandler {
 
         println!("load_file() end");
         self.as_mut().end_reset_model();
+    }
+
+    fn copy_path_to_clipboard(mut self: core::pin::Pin<&mut Self>, target_visual_row: i32) {
+        if target_visual_row < 0 {
+            return;
+        }
+
+        let index = target_visual_row as usize;
+
+        if index >= self.rows.len() {
+            return;
+        }
+
+        //TODO remove cloning as we dont do this here.
+        let node: JsonNode = self.rows[target_visual_row as usize].node.clone();
+
+        let path = QString::from(node.json_path);
+
+        crate::qobject::qobject::set_clipboard_text(&path);
+    }
+    fn copy_text_to_clipboard(
+        mut self: core::pin::Pin<&mut Self>,
+        is_value_copy: bool,
+        target_visual_row: i32,
+    ) {
+        if target_visual_row < 0 {
+            return;
+        }
+
+        let index = target_visual_row as usize;
+
+        if index >= self.rows.len() {
+            return;
+        }
+
+        //TODO remove cloning as we dont do this here.
+        let node: JsonNode = self.rows[target_visual_row as usize].node.clone();
+
+        let mut text = "";
+        if is_value_copy {
+            text = self.engine.value(&node)
+        } else {
+            text = self.engine.key(&node)
+        }
+
+        let qstring = QString::from(text);
+
+        crate::qobject::qobject::set_clipboard_text(&qstring);
     }
 
     fn on_add_row(mut self: core::pin::Pin<&mut Self>, target_visual_row: i32, row: ModelRow) {
