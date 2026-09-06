@@ -12,6 +12,7 @@ use crate::types::types::DISPLAY_LABEL_ROLE;
 use crate::types::types::EXPANDED_ROLE;
 use crate::types::types::HAS_CHILDREN_ROLE;
 use crate::types::types::HIGHLIGHTED_LABEL_ROLE;
+use crate::types::types::JsonNode;
 use crate::types::types::ModelRow;
 use crate::types::types::NodeType::Value;
 use crate::types::types::SEARCH_HIT_ROLE;
@@ -35,11 +36,8 @@ mod qobject {
         include!("cxx-qt-lib/qhash.h");
         type QHash_i32_QByteArray = cxx_qt_lib::QHash<cxx_qt_lib::QHashPair_i32_QByteArray>;
 
-        include!("QGuiApplication");
-        include!("QClipboard");
-
-        type QGuiApplication;
-        type QClipboard;
+        include!("setClipboard.hpp");
+        fn set_clipboard_text(text: &QString);
     }
 
     unsafe extern "RustQt" {
@@ -130,7 +128,8 @@ impl qobject::GuiHandler {
             return;
         }
 
-        let node = self.rows[target_visual_row as usize].node;
+        //TODO remove cloning as we dont do this here.
+        let node: JsonNode = self.rows[target_visual_row as usize].node.clone();
 
         let mut text = "";
         if is_value_copy {
@@ -139,7 +138,9 @@ impl qobject::GuiHandler {
             text = self.engine.key(&node)
         }
 
-        setClipboardText(&text);
+        let qstring = QString::from(text);
+
+        crate::qobject::qobject::set_clipboard_text(&qstring);
     }
 
     fn on_add_row(mut self: core::pin::Pin<&mut Self>, target_visual_row: i32, row: ModelRow) {
