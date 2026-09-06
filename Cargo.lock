@@ -657,7 +657,6 @@ version = "0.1.0"
 dependencies = [
  "aho-corasick",
  "bstr",
- "cc",
  "csv",
  "cxx",
  "cxx-qt",
