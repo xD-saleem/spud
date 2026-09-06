@@ -279,7 +279,6 @@ ApplicationWindow {
 
                         MenuItem {
                             text: "Copy Key"
-
                             onTriggered: {
                                 guiHandler.copy_text_to_clipboard(false, index)
                             }
@@ -287,10 +286,8 @@ ApplicationWindow {
 
                         MenuItem {
                             text: "Copy Value"
-
                             onTriggered: {
-                                // TODO:
-                                // guiHandler.copy_text_to_clipboard(true, index)
+                                guiHandler.copy_text_to_clipboard(true, index)
                             }
                         }
 
@@ -298,8 +295,7 @@ ApplicationWindow {
                             text: "Copy Path"
 
                             onTriggered: {
-                                // TODO:
-                                // guiHandler.copy_json_path(index)
+                                guiHandler.copy_path_to_clipboard(index)
                             }
                         }
                     }

@@ -56,7 +56,10 @@ mod qobject {
         fn collapse_json_node(self: Pin<&mut GuiHandler>, index: i32);
 
         #[qinvokable]
-        fn copy_text_to_clipboard(self: Pin<&mut GuiHandler>, is: bool, index: i32);
+        fn copy_text_to_clipboard(self: Pin<&mut GuiHandler>, is_value: bool, index: i32);
+
+        #[qinvokable]
+        fn copy_path_to_clipboard(self: Pin<&mut GuiHandler>, index: i32);
 
         #[cxx_override]
         #[rust_name = "row_count"]
@@ -113,6 +116,24 @@ impl qobject::GuiHandler {
         self.as_mut().end_reset_model();
     }
 
+    fn copy_path_to_clipboard(mut self: core::pin::Pin<&mut Self>, target_visual_row: i32) {
+        if target_visual_row < 0 {
+            return;
+        }
+
+        let index = target_visual_row as usize;
+
+        if index >= self.rows.len() {
+            return;
+        }
+
+        //TODO remove cloning as we dont do this here.
+        let node: JsonNode = self.rows[target_visual_row as usize].node.clone();
+
+        let path = QString::from(node.json_path);
+
+        crate::qobject::qobject::set_clipboard_text(&path);
+    }
     fn copy_text_to_clipboard(
         mut self: core::pin::Pin<&mut Self>,
         is_value_copy: bool,
