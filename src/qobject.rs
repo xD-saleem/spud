@@ -53,6 +53,9 @@ mod qobject {
         fn expand_json_node(self: Pin<&mut GuiHandler>, index: i32);
 
         #[qinvokable]
+        fn search_keyword(self: Pin<&mut GuiHandler>, search_keyword: &QString);
+
+        #[qinvokable]
         fn collapse_json_node(self: Pin<&mut GuiHandler>, index: i32);
 
         #[qinvokable]
@@ -117,6 +120,10 @@ impl qobject::GuiHandler {
 
         println!("load_file() end");
         self.as_mut().end_reset_model();
+    }
+
+    fn search_keyword(mut self: core::pin::Pin<&mut Self>, search_keyword: &QString) {
+        println!("search keyword : {search_keyword}");
     }
 
     fn copy_path_to_clipboard(mut self: core::pin::Pin<&mut Self>, target_visual_row: i32) {

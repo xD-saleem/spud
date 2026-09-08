@@ -93,9 +93,9 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     implicitHeight: 26
                     placeholderText: "Search..."
-
                     onAccepted: {
-                        // TODO: expose find() through cxx-qt
+                      console.log("I AM TRYING TO SEND THIS TEXT",text);
+                        guiHandler.search_keyword(text);
                     }
                 }
 
