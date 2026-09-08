@@ -93,8 +93,7 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     implicitHeight: 26
                     placeholderText: "Search..."
-                    onAccepted: {
-                      console.log("I AM TRYING TO SEND THIS TEXT",text);
+                    onTextChanged: {
                         guiHandler.search_keyword(text);
                     }
                 }
