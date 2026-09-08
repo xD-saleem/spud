@@ -50,20 +50,22 @@ impl GuiHandlerRust {
         }
 
         match node.node_type {
+            Object => {
+                label = label.add(QString::from(" : {...}"));
+            }
+
             Array => {
                 label = label.add(QString::from(" : [...]"));
             }
+
             Value => {
-                let key_view = self.engine.key(node);
                 let value_view = self.engine.value(node);
-                label = QString::from(format!("{} : {}", key_view, value_view));
-            }
-            Object => {
-                label = label.add(QString::from(" : [...]"));
+
+                label = label.add(QString::from(format!(" : {}", value_view)));
             }
         }
 
-        return label;
+        label
     }
     pub fn load_file(&mut self, file_url: String) -> Result<(), String> {
         let mut url = file_url.to_owned();
