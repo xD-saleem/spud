@@ -263,10 +263,12 @@ ApplicationWindow {
                         onClicked: {
                             jsonListView.currentIndex = index
 
-                            activeJsonPath = "$." + displayLabel
+                            let path = guiHandler.get_path(index)
+                            console.log("Selected path:", path)
+
+                            activeJsonPath = path
                             selectedJson = displayLabel
 
-                            console.log("Selected:", displayLabel)
 
                             if (mouse.button === Qt.RightButton) {
                                 rowContextMenu.popup()

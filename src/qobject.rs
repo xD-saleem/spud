@@ -56,6 +56,9 @@ mod qobject {
         fn collapse_json_node(self: Pin<&mut GuiHandler>, index: i32);
 
         #[qinvokable]
+        fn get_path(self: Pin<&mut GuiHandler>, index: i32) -> String;
+
+        #[qinvokable]
         fn copy_text_to_clipboard(self: Pin<&mut GuiHandler>, is_value: bool, index: i32);
 
         #[qinvokable]
@@ -188,6 +191,24 @@ impl qobject::GuiHandler {
         self.as_mut().end_insert_rows();
     }
 
+    fn get_path(mut self: core::pin::Pin<&mut Self>, visual_row: i32) -> String {
+        self.as_mut().begin_reset_model();
+        if visual_row < 0 {
+            return String::from("");
+        }
+
+        let visual_row = visual_row as usize;
+
+        if visual_row >= self.rows.len() {
+            return String::from("");
+        }
+
+        // TODO: check if we need to use usize everywhere
+        let selected_node = &self.rows[visual_row];
+
+        return String::new("saleem");
+    }
+
     fn collapse_json_node(mut self: core::pin::Pin<&mut Self>, visual_row: i32) {
         self.as_mut().begin_reset_model();
         if visual_row < 0 {
@@ -196,6 +217,7 @@ impl qobject::GuiHandler {
 
         let visual_row = visual_row as usize;
 
+        // TODO: check if we need to use usize everywhere
         if visual_row >= self.rows.len() {
             return;
         }
