@@ -54,8 +54,8 @@ impl GuiHandlerRust {
                 label = label.add(QString::from(" : [...]"));
             }
             Value => {
-                let value_view = self.engine.value(node);
                 let key_view = self.engine.key(node);
+                let value_view = self.engine.value(node);
                 label = QString::from(format!("{} : {}", key_view, value_view));
             }
             Object => {
