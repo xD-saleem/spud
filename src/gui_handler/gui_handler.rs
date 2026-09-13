@@ -39,6 +39,19 @@ impl GuiHandlerRust {
         self.rows[index].expanded = expanded
     }
 
+    pub fn search(&mut self, keyword: &str) {
+        println!("Starting search...");
+
+        let results_channel = self.engine.search_keyword(keyword, true);
+
+        println!("Search is running in the background. Querying results as they arrive:");
+
+        while let Ok(found_index) = results_channel.recv() {
+            println!("Found match at index: {:?}", found_index.match_start);
+        }
+        println!("All matching results processed.");
+    }
+
     pub fn build_label(&self, node: &JsonNode) -> QString {
         let mut label;
         if node.array_index >= 0 {

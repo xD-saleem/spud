@@ -123,7 +123,7 @@ impl qobject::GuiHandler {
     }
 
     fn search_keyword(mut self: core::pin::Pin<&mut Self>, search_keyword: &QString) {
-        println!("search keyword : {search_keyword}");
+        let results = self.as_mut().rust_mut().search(&search_keyword.to_string());
     }
 
     fn copy_path_to_clipboard(mut self: core::pin::Pin<&mut Self>, target_visual_row: i32) {
