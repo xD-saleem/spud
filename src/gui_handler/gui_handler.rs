@@ -41,9 +41,7 @@ impl GuiHandlerRust {
 
     pub fn search(&mut self, keyword: &str) {
         println!("Starting search...");
-
         let results_channel = self.engine.search_keyword(keyword, true);
-
         println!("Search is running in the background. Querying results as they arrive:");
 
         while let Ok(found_index) = results_channel.recv() {

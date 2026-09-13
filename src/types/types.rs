@@ -14,9 +14,8 @@ pub enum FileType {
     JSON,
 }
 
-#[derive(Serialize)]
 pub struct SearchHit {
-    // pub node: JsonNode,
+    pub node: JsonNode,
     pub match_start: u32,
     pub match_end: u32,
 }

@@ -10,7 +10,7 @@ use bstr::ByteSlice;
 use csv::Writer;
 use memmap2::Mmap;
 
-use crate::types::types;
+use crate::types::types::{self, JsonNode, NodeType};
 
 #[derive(Default)]
 pub struct JsonViewerEngine {
@@ -113,6 +113,7 @@ impl JsonViewerEngine {
             return Ok(Vec::new());
         };
 
+        // println!("{}", String::from_utf8_lossy(data));
         if data.is_empty() {
             return Ok(Vec::new());
         }
@@ -192,6 +193,79 @@ impl JsonViewerEngine {
         Ok(())
     }
 
+    fn node_around_offset(&self, offset: u32) -> Result<JsonNode, &'static str> {
+        let m_data = match self.mmap.as_deref() {
+            Some(bytes) => bytes,
+            None => return Err("Memory map data is not initialized or available"),
+        };
+
+        let m_file_size = m_data.len() as u32;
+        if offset >= m_file_size {
+            return Err("Provided offset is completely out of bounds of the file");
+        }
+
+        // --- Backward Scan ---
+        let mut start = offset;
+        while start > 0
+            && m_data[start as usize] != b','
+            && m_data[start as usize] != b'{'
+            && m_data[start as usize] != b'['
+        {
+            start -= 1;
+        }
+
+        if m_data[start as usize] == b','
+            || m_data[start as usize] == b'{'
+            || m_data[start as usize] == b'['
+        {
+            start += 1;
+        }
+
+        // Skip leading whitespaces
+        while start < m_file_size && (m_data[start as usize] as char).is_ascii_whitespace() {
+            start += 1;
+        }
+
+        // --- Forward Scan ---
+        let mut end = offset;
+        while end < m_file_size
+            && m_data[end as usize] != b','
+            && m_data[end as usize] != b'}'
+            && m_data[end as usize] != b']'
+        {
+            end += 1;
+        }
+
+        if end > start {
+            end -= 1;
+        }
+
+        // Trim trailing whitespaces
+        while end > start && (m_data[end as usize] as char).is_ascii_whitespace() {
+            end -= 1;
+        }
+
+        // --- Type Evaluation ---
+        let node_type = if start < m_file_size && m_data[start as usize] == b'{' {
+            NodeType::Object
+        } else if start < m_file_size && m_data[start as usize] == b'[' {
+            NodeType::Array
+        } else {
+            NodeType::Value
+        };
+
+        Ok(JsonNode {
+            start,
+            end,
+            key_start: 0,
+            key_end: 0,
+            depth: 0,
+            array_index: -1,
+            node_type,
+            json_path: "".to_string(),
+        })
+    }
+
     pub fn search_keyword(
         &self,
         keyword: &str,
@@ -225,14 +299,30 @@ impl JsonViewerEngine {
                     panic!("Match index {} exceeds 4GB (u32 limit)!", end);
                 });
 
-                //TODO check error here;
-                tx.send(types::SearchHit {
-                    match_start: match_start_u32,
-                    match_end: match_end_u32,
-                });
+                let node_result = self.node_around_offset(match_start_u32);
+                match node_result {
+                    Ok(node) => {
+                        if tx
+                            .send(types::SearchHit {
+                                node,
+                                match_start: match_start_u32,
+                                match_end: match_end_u32,
+                            })
+                            .is_err()
+                        {
+                            break;
+                        }
+                    }
+                    Err(_err) => {
+                        eprintln!(
+                            "Error resolving node at offset {}: {}",
+                            match_start_u32, _err
+                        );
+                    }
+                }
             }
         } else {
-            // Simple byte-exact matching for case-sensitive queries
+            // Simple byte exact matching for case sensitive queries
             for index in mmap.find_iter(keyword) {
                 let start = index;
                 let end = index + keyword.len();
@@ -244,11 +334,27 @@ impl JsonViewerEngine {
                     panic!("Match index {} exceeds 4GB (u32 limit)!", end);
                 });
 
-                //TODO check error here;
-                tx.send(types::SearchHit {
-                    match_start: match_start_u32,
-                    match_end: match_end_u32,
-                });
+                let node_result = self.node_around_offset(match_start_u32);
+                match node_result {
+                    Ok(node) => {
+                        if tx
+                            .send(types::SearchHit {
+                                node,
+                                match_start: match_start_u32,
+                                match_end: match_end_u32,
+                            })
+                            .is_err()
+                        {
+                            break;
+                        }
+                    }
+                    Err(_err) => {
+                        eprintln!(
+                            "Error resolving node at offset {}: {}",
+                            match_start_u32, _err
+                        );
+                    }
+                }
             }
         }
 
