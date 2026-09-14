@@ -1,11 +1,11 @@
-use std::ops::Add;
+use std::{ops::Add, sync::mpsc::Receiver};
 
 use cxx_qt_lib::QString;
 
 use crate::{
     json_viewer_engine::JsonViewerEngine,
     types::types::{
-        JsonNode, ModelRow,
+        self, JsonNode, ModelRow,
         NodeType::{Array, Object, Value},
     },
 };
@@ -13,6 +13,7 @@ use crate::{
 pub struct GuiHandlerRust {
     pub engine: JsonViewerEngine,
     pub rows: Vec<ModelRow>,
+    pub found_keywords: Vec<ModelRow>,
     pub search_keyword: QString,
 }
 
@@ -21,6 +22,7 @@ impl Default for GuiHandlerRust {
         Self {
             engine: JsonViewerEngine::new(),
             search_keyword: "".into(),
+            found_keywords: vec![],
             rows: vec![],
         }
     }
@@ -39,15 +41,8 @@ impl GuiHandlerRust {
         self.rows[index].expanded = expanded
     }
 
-    pub fn search(&mut self, keyword: &str) {
-        println!("Starting search...");
-        let results_channel = self.engine.search_keyword(keyword, true);
-        println!("Search is running in the background. Querying results as they arrive:");
-
-        while let Ok(found_index) = results_channel.recv() {
-            println!("Found match at index: {:?}", found_index.match_start);
-        }
-        println!("All matching results processed.");
+    pub fn search(&mut self, keyword: &str) -> Receiver<types::SearchHit> {
+        return self.engine.search_keyword(keyword, true);
     }
 
     pub fn build_label(&self, node: &JsonNode) -> QString {
