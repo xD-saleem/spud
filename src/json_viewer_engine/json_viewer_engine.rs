@@ -115,13 +115,13 @@ impl JsonViewerEngine {
         //This is root of the json path;
         let root = "$";
 
-        self.discover_children(0, (data.len() - 1) as u32, 0, &root)
+        self.discover_children(0, (data.len() - 1), 0, &root)
     }
 
     fn discover_children(
         &self,
-        begin: u32,
-        end: u32,
+        begin: usize,
+        end: usize,
         child_depth: u16,
         parent_path: &str,
     ) -> Result<Vec<types::JsonNode>, String> {
@@ -210,16 +210,9 @@ impl JsonViewerEngine {
                 let start = mat.start();
                 let end = mat.end();
 
-                let match_start_u32 = start.try_into().unwrap_or_else(|_| {
-                    panic!("Match index {} exceeds 4GB (u32 limit)!", start);
-                });
-                let match_end_u32 = end.try_into().unwrap_or_else(|_| {
-                    panic!("Match index {} exceeds 4GB (u32 limit)!", end);
-                });
-
                 search_list.push(types::SearchHit {
-                    match_start: match_start_u32,
-                    match_end: match_end_u32,
+                    match_start: start,
+                    match_end: end,
                 });
             }
         } else {
@@ -228,16 +221,9 @@ impl JsonViewerEngine {
                 let start = index;
                 let end = index + keyword.len();
 
-                let match_start_u32 = start.try_into().unwrap_or_else(|_| {
-                    panic!("Match index {} exceeds 4GB (u32 limit)!", start);
-                });
-                let match_end_u32 = end.try_into().unwrap_or_else(|_| {
-                    panic!("Match index {} exceeds 4GB (u32 limit)!", end);
-                });
-
                 search_list.push(types::SearchHit {
-                    match_start: match_start_u32,
-                    match_end: match_end_u32,
+                    match_start: start,
+                    match_end: end,
                 });
             }
         }
@@ -573,11 +559,11 @@ fn push_complex_node(
     json_path: &str,
 ) {
     nodes.push(types::JsonNode {
-        start: start as u32,
-        end: end as u32,
+        start: start,
+        end: end,
 
-        key_start: key_start as u32,
-        key_end: key_end as u32,
+        key_start: key_start,
+        key_end: key_end,
 
         depth,
 
@@ -609,10 +595,10 @@ fn push_value_node(
     }
 
     nodes.push(types::JsonNode {
-        start: start as u32,
-        end: end as u32,
-        key_start: key_start as u32,
-        key_end: key_end as u32,
+        start: start,
+        end: end,
+        key_start: key_start,
+        key_end: key_end,
         depth,
         array_index: -1,
         json_path: json_path.to_string(),
@@ -631,8 +617,8 @@ fn push_array_complex_node(
     json_path: &str,
 ) {
     nodes.push(types::JsonNode {
-        start: start as u32,
-        end: end as u32,
+        start: start,
+        end: end,
 
         key_start: 0,
         key_end: 0,
@@ -666,8 +652,8 @@ fn push_array_value_node(
     }
 
     nodes.push(types::JsonNode {
-        start: start as u32,
-        end: end as u32,
+        start: start,
+        end: end,
 
         key_start: 0,
         key_end: 0,
