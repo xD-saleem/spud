@@ -42,7 +42,7 @@ impl GuiHandlerRust {
     }
 
     pub fn search(&mut self, keyword: &str) -> Receiver<types::SearchHit> {
-        return self.engine.search_keyword(keyword, true);
+        return self.engine.search_keyword(keyword.to_string(), true);
     }
 
     pub fn build_label(&self, node: &JsonNode) -> QString {
