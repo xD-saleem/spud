@@ -1,8 +1,11 @@
 use std::{
     error::Error,
     fs::File,
-    sync::mpsc::{self, Receiver},
-    thread, vec,
+    sync::{
+        Arc,
+        mpsc::{self, Receiver},
+    },
+    vec,
 };
 
 use aho_corasick::AhoCorasick;
@@ -15,7 +18,7 @@ use crate::types::types::{self, JsonNode, NodeType};
 #[derive(Default)]
 pub struct JsonViewerEngine {
     file_path: Option<String>,
-    mmap: Option<Mmap>,
+    mmap: Option<Arc<Mmap>>,
     file_size: usize,
 }
 
@@ -63,6 +66,7 @@ impl JsonViewerEngine {
             unsafe { Mmap::map(&file).map_err(|e| format!("JsonEngine: mmap failed: {e}"))? };
 
         self.file_size = mmap.len();
+        let mmap = Arc::new(mmap);
         self.mmap = Some(mmap);
         self.file_path = Some(file_path.to_string());
 
@@ -269,62 +273,68 @@ impl JsonViewerEngine {
             return rx;
         }
 
-        if case_insensitive {
-            let patterns = &[keyword];
-            let ac = AhoCorasick::builder()
-                .ascii_case_insensitive(true)
-                .build(patterns)
-                .unwrap();
+        let mmap = Arc::clone(self.mmap.as_ref().unwrap());
+        let keyword = keyword.to_owned();
 
-            for mat in ac.find_iter(mmap) {
-                let start = mat.start();
-                let end = mat.end();
+        std::thread::spawn(move || {
+            if case_insensitive {
+                let patterns = &[keyword];
 
-                let node_result = self.node_around_offset(start);
-                match node_result {
-                    Ok(node) => {
-                        if tx
-                            .send(types::SearchHit {
-                                node,
-                                match_start: start,
-                                match_end: end,
-                            })
-                            .is_err()
-                        {
-                            break;
+                let ac = AhoCorasick::builder()
+                    .ascii_case_insensitive(true)
+                    .build(patterns)
+                    .unwrap();
+
+                for mat in ac.find_iter(mmap) {
+                    let start = mat.start();
+                    let end = mat.end();
+
+                    let node_result = self.node_around_offset(start);
+                    match node_result {
+                        Ok(node) => {
+                            if tx
+                                .send(types::SearchHit {
+                                    node,
+                                    match_start: start,
+                                    match_end: end,
+                                })
+                                .is_err()
+                            {
+                                break;
+                            }
+                        }
+                        Err(_err) => {
+                            eprintln!("Error resolving node at offset {}: {}", start, _err);
                         }
                     }
-                    Err(_err) => {
-                        eprintln!("Error resolving node at offset {}: {}", start, _err);
+                }
+            } else {
+                // Simple byte exact matching for case sensitive queries
+                for index in mmap.find_iter(&keyword) {
+                    let start = index;
+                    let end = index + keyword.len();
+
+                    let node_result = self.node_around_offset(start);
+                    match node_result {
+                        Ok(node) => {
+                            if tx
+                                .send(types::SearchHit {
+                                    node,
+                                    match_start: start,
+                                    match_end: end,
+                                })
+                                .is_err()
+                            {
+                                break;
+                            }
+                        }
+                        Err(_err) => {
+                            eprintln!("Error resolving node at offset {}: {}", start, _err);
+                        }
                     }
                 }
             }
-        } else {
-            // Simple byte exact matching for case sensitive queries
-            for index in mmap.find_iter(&keyword) {
-                let start = index;
-                let end = index + keyword.len();
-
-                let node_result = self.node_around_offset(start);
-                match node_result {
-                    Ok(node) => {
-                        if tx
-                            .send(types::SearchHit {
-                                node,
-                                match_start: start,
-                                match_end: end,
-                            })
-                            .is_err()
-                        {
-                            break;
-                        }
-                    }
-                    Err(_err) => {
-                        eprintln!("Error resolving node at offset {}: {}", start, _err);
-                    }
-                }
-            }
-        }
+        });
 
         return rx;
     }
