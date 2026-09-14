@@ -171,12 +171,11 @@ impl qobject::GuiHandler {
         //TODO remove cloning as we dont do this here.
         let node: JsonNode = self.rows[target_visual_row as usize].node.clone();
 
-        let mut text = "";
-        if is_value_copy {
-            text = self.engine.value(&node)
+        let text = if is_value_copy {
+            self.engine.value(&node)
         } else {
-            text = self.engine.key(&node)
-        }
+            self.engine.key(&node)
+        };
 
         let qstring = QString::from(text);
 

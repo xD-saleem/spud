@@ -16,8 +16,8 @@ pub enum FileType {
 
 pub struct SearchHit {
     pub node: JsonNode,
-    pub match_start: u32,
-    pub match_end: u32,
+    pub match_start: usize,
+    pub match_end: usize,
 }
 
 const USER_ROLE: i32 = 256;
@@ -43,16 +43,14 @@ pub struct ModelRow {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct JsonNode {
-    //Should we convert to usize?
-    pub start: u32, // First byte of the value
-    pub end: u32,   // Last byte of the value
+    pub start: usize, // First byte of the value
+    pub end: usize,   // Last byte of the value
 
-    pub key_start: u32, // First character of key
-    pub key_end: u32,   // Last character of key
+    pub key_start: usize, // First character of key
+    pub key_end: usize,   // Last character of key
 
     pub depth: u16,
     pub array_index: i32,
-    //TODO change to type
     pub node_type: NodeType,
 
     pub json_path: String,
