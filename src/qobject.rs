@@ -135,7 +135,7 @@ impl qobject::GuiHandler {
         });
     }
 
-    fn copy_path_to_clipboard(mut self: core::pin::Pin<&mut Self>, target_visual_row: i32) {
+    fn copy_path_to_clipboard(self: core::pin::Pin<&mut Self>, target_visual_row: i32) {
         if target_visual_row < 0 {
             return;
         }
@@ -154,7 +154,7 @@ impl qobject::GuiHandler {
         crate::qobject::qobject::set_clipboard_text(&path);
     }
     fn copy_text_to_clipboard(
-        mut self: core::pin::Pin<&mut Self>,
+        self: core::pin::Pin<&mut Self>,
         is_value_copy: bool,
         target_visual_row: i32,
     ) {
@@ -206,7 +206,7 @@ impl qobject::GuiHandler {
         self.as_mut().end_insert_rows();
     }
 
-    fn get_path(mut self: core::pin::Pin<&mut Self>, visual_row: i32) -> QString {
+    fn get_path(self: core::pin::Pin<&mut Self>, visual_row: i32) -> QString {
         if visual_row < 0 {
             return QString::from("");
         }

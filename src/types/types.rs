@@ -1,5 +1,4 @@
 use cxx_qt_lib::QString;
-use serde::Serialize;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NodeType {
