@@ -90,10 +90,11 @@ ApplicationWindow {
                 TextField {
                     id: searchField
 
+
                     Layout.fillWidth: true
                     implicitHeight: 26
                     placeholderText: "Search..."
-                    onTextChanged: {
+                    onAccepted: {
                         guiHandler.search_keyword(text);
                     }
                 }

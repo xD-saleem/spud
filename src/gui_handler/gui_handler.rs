@@ -9,11 +9,12 @@ use crate::{
         NodeType::{Array, Object, Value},
     },
 };
+use std::sync::{Arc, Mutex};
 
 pub struct GuiHandlerRust {
     pub engine: JsonViewerEngine,
     pub rows: Vec<ModelRow>,
-    pub found_keywords: Vec<ModelRow>,
+    found_keywords: Arc<Mutex<Vec<types::SearchHit>>>,
     pub search_keyword: QString,
 }
 
@@ -22,7 +23,7 @@ impl Default for GuiHandlerRust {
         Self {
             engine: JsonViewerEngine::new(),
             search_keyword: "".into(),
-            found_keywords: vec![],
+            found_keywords: Arc::new(Mutex::new(Vec::new())),
             rows: vec![],
         }
     }
@@ -41,8 +42,22 @@ impl GuiHandlerRust {
         self.rows[index].expanded = expanded
     }
 
-    pub fn search(&mut self, keyword: &str) -> Receiver<types::SearchHit> {
-        return self.engine.search_keyword(keyword.to_string(), true);
+    pub fn search(&mut self, keyword: &str) {
+        self.found_keywords.lock().unwrap().clear();
+
+        let rx = self.engine.search_keyword(keyword.to_string(), true);
+        let found_keywords = Arc::clone(&self.found_keywords);
+
+        std::thread::spawn(move || {
+            while let Ok(hit) = rx.recv() {
+                found_keywords.lock().unwrap().push(hit);
+            }
+
+            println!(
+                "search finished, found: {}",
+                found_keywords.lock().unwrap().len()
+            );
+        });
     }
 
     pub fn build_label(&self, node: &JsonNode) -> QString {

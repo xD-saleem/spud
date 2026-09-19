@@ -13,6 +13,7 @@ pub enum FileType {
     JSON,
 }
 
+#[derive(Debug)]
 pub struct SearchHit {
     pub node: JsonNode,
     pub match_start: usize,

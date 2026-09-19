@@ -126,13 +126,7 @@ impl qobject::GuiHandler {
     }
 
     fn search_keyword(mut self: core::pin::Pin<&mut Self>, search_keyword: &QString) {
-        let rx = self.as_mut().rust_mut().search(&search_keyword.to_string());
-
-        std::thread::spawn(move || {
-            while let Ok(hit) = rx.recv() {
-                println!("{}", hit.node.end);
-            }
-        });
+        self.as_mut().rust_mut().search(&search_keyword.to_string());
     }
 
     fn copy_path_to_clipboard(self: core::pin::Pin<&mut Self>, target_visual_row: i32) {
