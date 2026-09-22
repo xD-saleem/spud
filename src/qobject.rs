@@ -7,6 +7,7 @@ use cxx_qt_lib::QVariant;
 use crate::gui_handler::gui_handler::GuiHandlerRust;
 
 use crate::qobject::qobject::{QHash_i32_QByteArray, QModelIndex};
+use crate::types::types;
 use crate::types::types::DEPTH_ROLE;
 use crate::types::types::DISPLAY_LABEL_ROLE;
 use crate::types::types::EXPANDED_ROLE;
@@ -104,14 +105,16 @@ mod qobject {
         fn endRemoveRows(self: Pin<&mut Self>);
 
         #[qsignal]
-        fn my_signal(self: Pin<&mut Self>, value: i32);
+        fn search_position_changed(self: Pin<&mut Self>, position: i32, total: i32);
 
+        #[qsignal]
+        fn scroll_to_row(self: Pin<&mut Self>, row: i32);
     }
 }
 
 impl qobject::GuiHandler {
     fn load_file(mut self: core::pin::Pin<&mut Self>, path: QString) {
-        println!("load_file() {}", path.to_string());
+        println!("load_file() {}", path);
         self.as_mut().clear();
 
         self.as_mut().begin_reset_model();
@@ -126,7 +129,41 @@ impl qobject::GuiHandler {
     }
 
     fn search_keyword(mut self: core::pin::Pin<&mut Self>, search_keyword: &QString) {
-        self.as_mut().rust_mut().search(&search_keyword.to_string());
+        let results = self.as_mut().rust_mut().search(&search_keyword.to_string());
+        println!("{0}", results.len());
+        if results.is_empty() {
+            self.as_mut().search_position_changed(0, 0);
+            self.as_mut().scroll_to_row(0);
+        }
+    }
+
+    fn show_current_search_result(
+        mut self: core::pin::Pin<&mut Self>,
+        results: Vec<types::SearchHit>,
+    ) {
+        if self.current_search_index < 0 || self.current_search_index >= results.len() {
+            return;
+        }
+        //   clearHighlightedRow();
+        //
+        //   const SearchHit &hit = m_searchResults[m_currentSearchIndex];
+        //
+        //   qDebug() << "Hit:" << hit.matchStart << hit.matchEnd
+        //            << "node:" << hit.node.start << hit.node.end;
+        //
+        //   revealAndHighlightResult(hit);
+        //
+        //   emit searchPositionChanged(m_currentSearchIndex + 1,
+        //                              static_cast<int>(m_searchResults.size()));
+    }
+
+    fn clear_highlighted_row(self: core::pin::Pin<&mut Self>) {
+        if (self.highlighted_row < 0 || self.highlighted_row >= self.rows.len()) {
+            self.highlighted_row = 0
+        }
+
+        self.mark_as_search_hit(self.highlighted_row, false);
+        self.highlighted_row = 0:
     }
 
     fn copy_path_to_clipboard(self: core::pin::Pin<&mut Self>, target_visual_row: i32) {
@@ -147,6 +184,7 @@ impl qobject::GuiHandler {
 
         crate::qobject::qobject::set_clipboard_text(&path);
     }
+
     fn copy_text_to_clipboard(
         self: core::pin::Pin<&mut Self>,
         is_value_copy: bool,
@@ -302,7 +340,7 @@ impl qobject::GuiHandler {
             };
 
             self.as_mut().on_add_row(insert_row, r);
-            insert_row = insert_row + 1;
+            insert_row += 1;
         }
 
         self.as_mut().rust_mut().mark_as_expanded(index, true);

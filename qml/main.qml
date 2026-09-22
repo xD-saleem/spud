@@ -303,8 +303,6 @@ ApplicationWindow {
                     }
                 }
 
-
-
                 // delegate: Rectangle {
                 //     width: jsonListView.width
                 //     height: 30

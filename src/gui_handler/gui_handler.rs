@@ -14,8 +14,10 @@ use std::sync::{Arc, Mutex};
 pub struct GuiHandlerRust {
     pub engine: JsonViewerEngine,
     pub rows: Vec<ModelRow>,
-    found_keywords: Arc<Mutex<Vec<types::SearchHit>>>,
+    pub found_keywords: Arc<Mutex<Vec<types::SearchHit>>>,
     pub search_keyword: QString,
+    pub current_search_index: usize,
+    pub highlighted_row: usize,
 }
 
 impl Default for GuiHandlerRust {
@@ -25,6 +27,8 @@ impl Default for GuiHandlerRust {
             search_keyword: "".into(),
             found_keywords: Arc::new(Mutex::new(Vec::new())),
             rows: vec![],
+            highlighted_row: 0,
+            current_search_index: 0,
         }
     }
 }
@@ -42,13 +46,17 @@ impl GuiHandlerRust {
         self.rows[index].expanded = expanded
     }
 
-    pub fn search(&mut self, keyword: &str) {
+    pub fn mark_as_search_hit(&mut self, index: usize, hit: bool) {
+        self.rows[index].search_hit = hit
+    }
+
+    pub fn search(&mut self, keyword: &str) -> Vec<types::SearchHit> {
         self.found_keywords.lock().unwrap().clear();
 
         let rx = self.engine.search_keyword(keyword.to_string(), true);
         let found_keywords = Arc::clone(&self.found_keywords);
 
-        std::thread::spawn(move || {
+        let handle = std::thread::spawn(move || {
             while let Ok(hit) = rx.recv() {
                 found_keywords.lock().unwrap().push(hit);
             }
@@ -58,6 +66,11 @@ impl GuiHandlerRust {
                 found_keywords.lock().unwrap().len()
             );
         });
+
+        handle.join().unwrap();
+
+        //Should we clone here?
+        self.found_keywords.lock().unwrap().clone()
     }
 
     pub fn build_label(&self, node: &JsonNode) -> QString {
