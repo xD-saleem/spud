@@ -136,12 +136,14 @@ impl qobject::GuiHandler {
 
         self.as_mut().rust_mut().search(&search_keyword.to_string());
 
-        println!("@@@@@ {}", self.found_keywords.len());
+        println!("found keywords @@@@@ {}", self.found_keywords.len());
 
         if self.found_keywords.is_empty() {
             self.as_mut().search_position_changed(0, 0);
             self.as_mut().scroll_to_row(0);
         }
+
+        self.as_mut().rust_mut().set_current_search_index(Some(0));
 
         self.show_current_search_result();
     }
@@ -150,6 +152,8 @@ impl qobject::GuiHandler {
         let Some(index) = self.current_search_index else {
             return;
         };
+
+        println!("@@@ index found in {}", index);
 
         if index >= self.found_keywords.len() {
             return;
@@ -164,9 +168,44 @@ impl qobject::GuiHandler {
 
         self.as_mut().reveal_and_highlight_result(&hit);
     }
+    fn find_smallest_visible_container(
+        mut self: core::pin::Pin<&mut Self>,
+        hit: &types::SearchHit,
+    ) -> Option<usize> {
+        let mut best_row: Option<usize> = None;
+        let mut best_range: u64 = u64::MAX;
 
-    fn find_visible_match_row(mut self: core::pin::Pin<&mut Self>, hit: &types::SearchHit) -> i32 {
-        let mut best_row: i32 = -1;
+        for idx in 0..self.rows.len() {
+            let candidate = &self.rows[idx];
+            let node = candidate.node.clone();
+
+            if !candidate.has_children {
+                continue;
+            }
+
+            if !candidate
+                .display_label
+                .contains(&self.search_keyword, CaseSensitivity::CaseInsensitive)
+            {
+                continue;
+            }
+
+            let range = node.end - node.start;
+
+            if (range as u64) < best_range {
+                best_range = range as u64;
+                best_row = Some(idx);
+            }
+        }
+
+        best_row
+    }
+
+    fn find_visible_match_row(
+        mut self: core::pin::Pin<&mut Self>,
+        hit: &types::SearchHit,
+    ) -> Option<usize> {
+        let mut best_row: Option<usize> = None;
         let mut best_range: u64 = u64::MAX;
 
         for idx in 0..self.rows.len() {
@@ -190,24 +229,41 @@ impl qobject::GuiHandler {
 
             if (range as u64) < best_range {
                 best_range = range as u64;
-                best_row = idx as i32;
+                best_row = Some(idx);
             }
         }
 
-        return best_row;
+        best_row
     }
 
     fn reveal_and_highlight_result(mut self: core::pin::Pin<&mut Self>, hit: &types::SearchHit) {
         const MAXIMUM_EXPANSION_STEPS: usize = 256;
         for step in 0..MAXIMUM_EXPANSION_STEPS {
-            let match_row = self.as_mut().find_visible_match_row(&hit);
-            if match_row >= 0 {
-                //highlightRow
-                //emit to scrollToRow
-                return;
-            }
+            let match_row = self.as_mut().find_visible_match_row(hit);
+            let row = match match_row {
+                None => {
+                    return;
+                }
+                Some(a) => a,
+            };
+
+            self.highlight_row(row);
+            //emit to scrollToRow
+            return;
         }
     }
+
+    fn highlight_row(mut self: core::pin::Pin<&mut Self>, row: usize) {
+        if row >= self.rows.len() {
+            return;
+        }
+
+        self.as_mut().rust_mut().mark_as_search_hit(row, true);
+        self.as_mut().rust_mut().set_highlighted_row(Some(row));
+
+        println!("I WILL EXPAND ROW: {row}");
+    }
+
     fn clear_highlighted_row(mut self: core::pin::Pin<&mut Self>) {
         let Some(highlighted_row) = self.highlighted_row else {
             return;
