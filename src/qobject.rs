@@ -52,7 +52,7 @@ mod qobject {
         fn load_file(self: Pin<&mut GuiHandler>, path: QString);
 
         #[qinvokable]
-        fn expand_json_node(self: Pin<&mut GuiHandler>, index: i32);
+        fn expand_json_node(self: Pin<&mut GuiHandler>, index: usize);
 
         #[qinvokable]
         fn search_keyword(self: Pin<&mut GuiHandler>, search_keyword: &QString);
@@ -168,8 +168,9 @@ impl qobject::GuiHandler {
 
         self.as_mut().reveal_and_highlight_result(&hit);
     }
+
     fn find_smallest_visible_container(
-        mut self: core::pin::Pin<&mut Self>,
+        self: core::pin::Pin<&Self>,
         hit: &types::SearchHit,
     ) -> Option<usize> {
         let mut best_row: Option<usize> = None;
@@ -251,13 +252,19 @@ impl qobject::GuiHandler {
             return;
         }
 
-        // const int containerRow = findSmallestVisibleContainer(hit);
-        let container_row = self.find_smallest_visible_container(hit).unwrap();
-        if (container_row < 0) {
+        let container_row = self.as_ref().find_smallest_visible_container(hit).unwrap();
+
+        if container_row < 0 {
             return;
         }
 
-        // if self.rows
+        let expanded = self.rows[container_row].expanded;
+
+        if expanded {
+            return;
+        }
+
+        self.expand_json_node(container_row);
     }
 
     fn highlight_row(mut self: core::pin::Pin<&mut Self>, row: usize) {
@@ -336,12 +343,12 @@ impl qobject::GuiHandler {
         crate::qobject::qobject::set_clipboard_text(&qstring);
     }
 
-    fn on_add_row(mut self: core::pin::Pin<&mut Self>, target_visual_row: i32, row: ModelRow) {
+    fn on_add_row(mut self: core::pin::Pin<&mut Self>, target_visual_row: usize, row: ModelRow) {
         if target_visual_row < 0 {
             return;
         }
 
-        let index = target_visual_row as usize;
+        let index = target_visual_row;
 
         if index >= self.rows.len() {
             return;
@@ -412,7 +419,7 @@ impl qobject::GuiHandler {
         self.as_mut().end_reset_model();
     }
 
-    fn expand_json_node(mut self: core::pin::Pin<&mut Self>, visual_row: i32) {
+    fn expand_json_node(mut self: core::pin::Pin<&mut Self>, visual_row: usize) {
         self.as_mut().begin_reset_model();
 
         if visual_row < 0 {
