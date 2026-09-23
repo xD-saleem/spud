@@ -1,4 +1,4 @@
-use std::{ops::Add, sync::mpsc::Receiver};
+use std::ops::Add;
 
 use cxx_qt_lib::QString;
 
@@ -9,7 +9,6 @@ use crate::{
         NodeType::{Array, Object, Value},
     },
 };
-use std::sync::{Arc, Mutex};
 
 pub struct GuiHandlerRust {
     pub engine: JsonViewerEngine,
@@ -50,14 +49,28 @@ impl GuiHandlerRust {
         self.rows[index].search_hit = hit
     }
 
+    pub fn set_highlighted_row(&mut self, row: Option<usize>) {
+        self.highlighted_row = row;
+    }
+
+    pub fn set_current_search_index(&mut self, row: Option<usize>) {
+        self.current_search_index = row;
+    }
+
     pub fn search(&mut self, keyword: &str) {
         self.found_keywords.clear();
 
+        //TODO async this
         let rx = self.engine.search_keyword(keyword.to_string(), true);
 
         while let Ok(hit) = rx.recv() {
             self.found_keywords.push(hit);
         }
+
+        println!(
+            "lenght of {} of found keywords: ",
+            self.found_keywords.len()
+        );
     }
 
     pub fn build_label(&self, node: &JsonNode) -> QString {

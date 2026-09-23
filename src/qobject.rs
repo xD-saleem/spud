@@ -1,4 +1,3 @@
-use cxx::memory::WeakPtrTarget;
 use cxx_qt::CxxQtType;
 
 use cxx_qt_lib::QByteArray;
@@ -18,6 +17,7 @@ use crate::types::types::JsonNode;
 use crate::types::types::ModelRow;
 use crate::types::types::NodeType::Value;
 use crate::types::types::SEARCH_HIT_ROLE;
+use cxx_qt_lib::CaseSensitivity;
 
 #[cxx_qt::bridge]
 mod qobject {
@@ -131,7 +131,13 @@ impl qobject::GuiHandler {
     }
 
     fn search_keyword(mut self: core::pin::Pin<&mut Self>, search_keyword: &QString) {
+        println!("searching keyword: {}", search_keyword);
+        self.as_mut().clear_highlighted_row();
+
         self.as_mut().rust_mut().search(&search_keyword.to_string());
+
+        println!("@@@@@ {}", self.found_keywords.len());
+
         if self.found_keywords.is_empty() {
             self.as_mut().search_position_changed(0, 0);
             self.as_mut().scroll_to_row(0);
@@ -141,8 +147,6 @@ impl qobject::GuiHandler {
     }
 
     fn show_current_search_result(mut self: core::pin::Pin<&mut Self>) {
-        self.as_mut().clear_highlighted_row();
-
         let Some(index) = self.current_search_index else {
             return;
         };
@@ -151,32 +155,74 @@ impl qobject::GuiHandler {
             return;
         }
 
-        let hit = &self.found_keywords[index];
+        let hit = self.found_keywords[index].clone();
 
         println!(
             "Hit: {:?} {:?} node: {:?} {:?}",
             hit.match_start, hit.match_end, hit.node.start, hit.node.end
         );
 
-        // reveal_and_highlight_result(hit);
-        //
-        // self.search_position_changed(
-        //     index + 1,
-        //     self.search_results.len(),
-        // );
+        self.as_mut().reveal_and_highlight_result(&hit);
     }
 
-    fn clear_highlighted_row(self: core::pin::Pin<&mut Self>) {
+    fn find_visible_match_row(mut self: core::pin::Pin<&mut Self>, hit: &types::SearchHit) -> i32 {
+        let mut best_row: i32 = -1;
+        let mut best_range: u64 = u64::MAX;
+
+        for idx in 0..self.rows.len() {
+            let candidate = &self.rows[idx];
+            let node = candidate.node.clone();
+
+            let contains_match = hit.match_start >= node.start && hit.match_end <= node.end;
+
+            if !contains_match {
+                continue;
+            }
+
+            if !candidate
+                .display_label
+                .contains(&self.search_keyword, CaseSensitivity::CaseInsensitive)
+            {
+                continue;
+            }
+
+            let range = node.end - node.start;
+
+            if (range as u64) < best_range {
+                best_range = range as u64;
+                best_row = idx as i32;
+            }
+        }
+
+        return best_row;
+    }
+
+    fn reveal_and_highlight_result(mut self: core::pin::Pin<&mut Self>, hit: &types::SearchHit) {
+        const MAXIMUM_EXPANSION_STEPS: usize = 256;
+        for step in 0..MAXIMUM_EXPANSION_STEPS {
+            let match_row = self.as_mut().find_visible_match_row(&hit);
+            if match_row >= 0 {
+                //highlightRow
+                //emit to scrollToRow
+                return;
+            }
+        }
+    }
+    fn clear_highlighted_row(mut self: core::pin::Pin<&mut Self>) {
         let Some(highlighted_row) = self.highlighted_row else {
             return;
         };
 
-        if (highlighted_row < 0 || highlighted_row >= self.rows.len()) {
-            self.highlighted_row = 0
+        if highlighted_row < 0 || highlighted_row >= self.rows.len() {
+            self.as_mut().rust_mut().set_highlighted_row(None);
+            return;
         }
 
-        // self.mark_as_search_hit(self.highlighted_row, false);
-        // self.highlighted_row = 0;
+        self.as_mut()
+            .rust_mut()
+            .mark_as_search_hit(highlighted_row, false);
+
+        self.as_mut().rust_mut().set_highlighted_row(None);
     }
 
     fn copy_path_to_clipboard(self: core::pin::Pin<&mut Self>, target_visual_row: i32) {
