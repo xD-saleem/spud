@@ -183,10 +183,9 @@ impl qobject::GuiHandler {
                 continue;
             }
 
-            if !candidate
-                .display_label
-                .contains(&self.search_keyword, CaseSensitivity::CaseInsensitive)
-            {
+            let contains_match = hit.match_start >= node.start && hit.match_end <= node.end;
+
+            if !contains_match {
                 continue;
             }
 
@@ -251,6 +250,14 @@ impl qobject::GuiHandler {
             //emit to scrollToRow
             return;
         }
+
+        // const int containerRow = findSmallestVisibleContainer(hit);
+        let container_row = self.find_smallest_visible_container(hit).unwrap();
+        if (container_row < 0) {
+            return;
+        }
+
+        // if self.rows
     }
 
     fn highlight_row(mut self: core::pin::Pin<&mut Self>, row: usize) {
