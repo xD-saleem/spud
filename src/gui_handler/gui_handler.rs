@@ -14,10 +14,10 @@ use std::sync::{Arc, Mutex};
 pub struct GuiHandlerRust {
     pub engine: JsonViewerEngine,
     pub rows: Vec<ModelRow>,
-    pub found_keywords: Arc<Mutex<Vec<types::SearchHit>>>,
+    pub found_keywords: Vec<types::SearchHit>,
     pub search_keyword: QString,
-    pub current_search_index: usize,
-    pub highlighted_row: usize,
+    pub current_search_index: Option<usize>,
+    pub highlighted_row: Option<usize>,
 }
 
 impl Default for GuiHandlerRust {
@@ -25,10 +25,10 @@ impl Default for GuiHandlerRust {
         Self {
             engine: JsonViewerEngine::new(),
             search_keyword: "".into(),
-            found_keywords: Arc::new(Mutex::new(Vec::new())),
+            found_keywords: Vec::new(),
             rows: vec![],
-            highlighted_row: 0,
-            current_search_index: 0,
+            highlighted_row: None,
+            current_search_index: None,
         }
     }
 }
@@ -50,27 +50,14 @@ impl GuiHandlerRust {
         self.rows[index].search_hit = hit
     }
 
-    pub fn search(&mut self, keyword: &str) -> Vec<types::SearchHit> {
-        self.found_keywords.lock().unwrap().clear();
+    pub fn search(&mut self, keyword: &str) {
+        self.found_keywords.clear();
 
         let rx = self.engine.search_keyword(keyword.to_string(), true);
-        let found_keywords = Arc::clone(&self.found_keywords);
 
-        let handle = std::thread::spawn(move || {
-            while let Ok(hit) = rx.recv() {
-                found_keywords.lock().unwrap().push(hit);
-            }
-
-            println!(
-                "search finished, found: {}",
-                found_keywords.lock().unwrap().len()
-            );
-        });
-
-        handle.join().unwrap();
-
-        //Should we clone here?
-        self.found_keywords.lock().unwrap().clone()
+        while let Ok(hit) = rx.recv() {
+            self.found_keywords.push(hit);
+        }
     }
 
     pub fn build_label(&self, node: &JsonNode) -> QString {
@@ -120,7 +107,7 @@ impl GuiHandlerRust {
             let has_children = node.node_type != Value;
             let depth = node.depth;
 
-            let r = ModelRow {
+            self.rows.push(ModelRow {
                 node,
                 display_label,
                 raw_slice_text: "".into(),
@@ -128,9 +115,7 @@ impl GuiHandlerRust {
                 expanded: false,
                 search_hit: false,
                 depth,
-            };
-
-            self.rows.push(r);
+            });
         }
 
         println!(

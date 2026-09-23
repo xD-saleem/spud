@@ -1,3 +1,4 @@
+use cxx::memory::WeakPtrTarget;
 use cxx_qt::CxxQtType;
 
 use cxx_qt_lib::QByteArray;
@@ -121,6 +122,7 @@ impl qobject::GuiHandler {
 
         let res = self.as_mut().rust_mut().load_file(path.to_string());
         if let Err(err) = res {
+            //TODO some errors here.
             panic!("Failed to load file: {}", err);
         }
 
@@ -129,41 +131,52 @@ impl qobject::GuiHandler {
     }
 
     fn search_keyword(mut self: core::pin::Pin<&mut Self>, search_keyword: &QString) {
-        let results = self.as_mut().rust_mut().search(&search_keyword.to_string());
-        println!("{0}", results.len());
-        if results.is_empty() {
+        self.as_mut().rust_mut().search(&search_keyword.to_string());
+        if self.found_keywords.is_empty() {
             self.as_mut().search_position_changed(0, 0);
             self.as_mut().scroll_to_row(0);
         }
+
+        self.show_current_search_result();
     }
 
-    fn show_current_search_result(
-        mut self: core::pin::Pin<&mut Self>,
-        results: Vec<types::SearchHit>,
-    ) {
-        if self.current_search_index < 0 || self.current_search_index >= results.len() {
+    fn show_current_search_result(mut self: core::pin::Pin<&mut Self>) {
+        self.as_mut().clear_highlighted_row();
+
+        let Some(index) = self.current_search_index else {
+            return;
+        };
+
+        if index >= self.found_keywords.len() {
             return;
         }
-        //   clearHighlightedRow();
+
+        let hit = &self.found_keywords[index];
+
+        println!(
+            "Hit: {:?} {:?} node: {:?} {:?}",
+            hit.match_start, hit.match_end, hit.node.start, hit.node.end
+        );
+
+        // reveal_and_highlight_result(hit);
         //
-        //   const SearchHit &hit = m_searchResults[m_currentSearchIndex];
-        //
-        //   qDebug() << "Hit:" << hit.matchStart << hit.matchEnd
-        //            << "node:" << hit.node.start << hit.node.end;
-        //
-        //   revealAndHighlightResult(hit);
-        //
-        //   emit searchPositionChanged(m_currentSearchIndex + 1,
-        //                              static_cast<int>(m_searchResults.size()));
+        // self.search_position_changed(
+        //     index + 1,
+        //     self.search_results.len(),
+        // );
     }
 
     fn clear_highlighted_row(self: core::pin::Pin<&mut Self>) {
-        if (self.highlighted_row < 0 || self.highlighted_row >= self.rows.len()) {
+        let Some(highlighted_row) = self.highlighted_row else {
+            return;
+        };
+
+        if (highlighted_row < 0 || highlighted_row >= self.rows.len()) {
             self.highlighted_row = 0
         }
 
-        self.mark_as_search_hit(self.highlighted_row, false);
-        self.highlighted_row = 0:
+        // self.mark_as_search_hit(self.highlighted_row, false);
+        // self.highlighted_row = 0;
     }
 
     fn copy_path_to_clipboard(self: core::pin::Pin<&mut Self>, target_visual_row: i32) {
