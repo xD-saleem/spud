@@ -262,7 +262,7 @@ impl qobject::GuiHandler {
 
         println!("i am trying to expand but it is already {}", !is_expanded);
 
-        if !is_expanded {
+        if is_expanded {
             return;
         }
 
