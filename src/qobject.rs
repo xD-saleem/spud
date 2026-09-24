@@ -238,33 +238,35 @@ impl qobject::GuiHandler {
 
     fn reveal_and_highlight_result(mut self: core::pin::Pin<&mut Self>, hit: &types::SearchHit) {
         const MAXIMUM_EXPANSION_STEPS: usize = 256;
-        for step in 0..MAXIMUM_EXPANSION_STEPS {
+
+        for _step in 0..MAXIMUM_EXPANSION_STEPS {
             let match_row = self.as_mut().find_visible_match_row(hit);
+
             let row = match match_row {
-                None => {
-                    return;
-                }
-                Some(a) => a,
+                Some(row) => row,
+                None => return,
             };
 
-            self.highlight_row(row);
-            //emit to scrollToRow
+            self.as_mut().highlight_row(row);
+        }
+
+        let container_index = match self.as_ref().find_smallest_visible_container(hit) {
+            Some(row) => {
+                println!("Found container at row {}", row);
+                row
+            }
+            None => return,
+        };
+
+        let is_expanded = self.rows[container_index].expanded;
+
+        println!("i am trying to expand but it is already {}", !is_expanded);
+
+        if !is_expanded {
             return;
         }
 
-        let container_row = self.as_ref().find_smallest_visible_container(hit).unwrap();
-
-        if container_row < 0 {
-            return;
-        }
-
-        let expanded = self.rows[container_row].expanded;
-
-        if expanded {
-            return;
-        }
-
-        self.expand_json_node(container_row);
+        self.as_mut().expand_json_node(container_index);
     }
 
     fn highlight_row(mut self: core::pin::Pin<&mut Self>, row: usize) {
