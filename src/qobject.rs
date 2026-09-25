@@ -134,6 +134,10 @@ impl qobject::GuiHandler {
         println!("searching keyword: {}", search_keyword);
         self.as_mut().clear_highlighted_row();
 
+        self.as_mut()
+            .rust_mut()
+            .search_kewyord_search(search_keyword);
+
         self.as_mut().rust_mut().search(&search_keyword.to_string());
 
         println!("found keywords @@@@@ {}", self.found_keywords.len());
@@ -250,7 +254,7 @@ impl qobject::GuiHandler {
             self.as_mut().highlight_row(row);
         }
 
-        let container_index = match self.as_ref().find_smallest_visible_container(hit) {
+        let index = match self.as_ref().find_smallest_visible_container(hit) {
             Some(row) => {
                 println!("Found container at row {}", row);
                 row
@@ -258,15 +262,15 @@ impl qobject::GuiHandler {
             None => return,
         };
 
-        let is_expanded = self.rows[container_index].expanded;
+        let is_expanded = self.rows[index].expanded;
 
         println!("i am trying to expand but it is already {}", !is_expanded);
 
-        if is_expanded {
+        if !is_expanded {
             return;
         }
 
-        self.as_mut().expand_json_node(container_index);
+        self.as_mut().expand_json_node(index);
     }
 
     fn highlight_row(mut self: core::pin::Pin<&mut Self>, row: usize) {

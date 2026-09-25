@@ -36,6 +36,9 @@ impl GuiHandlerRust {
     pub fn insert_row(&mut self, index: usize, row: ModelRow) {
         self.rows.insert(index, row);
     }
+    pub fn search_kewyord_search(&mut self, search_keyword: &QString) {
+        self.search_keyword = search_keyword.clone();
+    }
 
     pub fn remove_rows(&mut self, start_index: usize, end_index: usize) {
         self.rows.drain(start_index..end_index);
