@@ -272,7 +272,7 @@ impl JsonViewerEngine {
             }
         });
 
-        return rx;
+        rx
     }
 }
 

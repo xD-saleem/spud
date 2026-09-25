@@ -483,6 +483,8 @@ impl qobject::GuiHandler {
             return QVariant::default(); // Equivalent to returning {}
         }
 
+        println!(" MODEL ROW {:?}", row_idx);
+
         let row = match self.rows.get(row_idx as usize) {
             Some(r) => r,
             None => return QVariant::default(),
@@ -515,7 +517,6 @@ impl qobject::GuiHandler {
     }
 
     fn build_highlighted_label(&self, row: &ModelRow) -> QString {
-        println!("@@@@2 i am calling label");
         let plain_rust = row.display_label.to_string();
 
         if !row.search_hit || self.search_keyword.is_empty() {
@@ -523,6 +524,7 @@ impl qobject::GuiHandler {
         }
 
         let keyword_rust = self.search_keyword.to_string();
+        println!("@@@@@@@@@ {}", keyword_rust);
 
         if let Some(match_index) = plain_rust.to_lowercase().find(&keyword_rust.to_lowercase()) {
             let before = &plain_rust[..match_index];
