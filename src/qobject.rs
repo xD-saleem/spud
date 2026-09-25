@@ -246,31 +246,41 @@ impl qobject::GuiHandler {
         for _step in 0..MAXIMUM_EXPANSION_STEPS {
             let match_row = self.as_mut().find_visible_match_row(hit);
 
-            let row = match match_row {
+            if let Some(row) = match_row {
+                println!(
+                    "Highlighting match row: {} {}",
+                    row, self.rows[row].display_label
+                );
+
+                self.as_mut().highlight_row(row);
+
+                // Equivalent to:
+                // emit scrollToRow(row);
+                //
+                // Add your Rust equivalent here if needed.
+
+                return;
+            }
+
+            let container_row = match self.as_ref().find_smallest_visible_container(hit) {
                 Some(row) => row,
-                None => return,
+                None => {
+                    println!("No container found for exact match offset");
+                    return;
+                }
             };
 
-            self.as_mut().highlight_row(row);
-        }
+            if self.rows[container_row].expanded {
+                println!(
+                    "Container already expanded, but leaf not found: {}",
+                    self.rows[container_row].display_label
+                );
 
-        let index = match self.as_ref().find_smallest_visible_container(hit) {
-            Some(row) => {
-                println!("Found container at row {}", row);
-                row
+                return;
             }
-            None => return,
-        };
 
-        let is_expanded = self.rows[index].expanded;
-
-        println!("i am trying to expand but it is already {}", !is_expanded);
-
-        if !is_expanded {
-            return;
+            self.as_mut().expand_json_node(container_row);
         }
-
-        self.as_mut().expand_json_node(index);
     }
 
     fn highlight_row(mut self: core::pin::Pin<&mut Self>, row: usize) {
