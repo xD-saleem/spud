@@ -284,8 +284,6 @@ impl qobject::GuiHandler {
 
         self.as_mut().rust_mut().mark_as_search_hit(row, true);
         self.as_mut().rust_mut().set_highlighted_row(Some(row));
-
-        println!("I WILL EXPAND ROW: {row}");
     }
 
     fn clear_highlighted_row(mut self: core::pin::Pin<&mut Self>) {
@@ -293,7 +291,7 @@ impl qobject::GuiHandler {
             return;
         };
 
-        if highlighted_row < 0 || highlighted_row >= self.rows.len() {
+        if highlighted_row >= self.rows.len() {
             self.as_mut().rust_mut().set_highlighted_row(None);
             return;
         }
@@ -353,13 +351,7 @@ impl qobject::GuiHandler {
         crate::qobject::qobject::set_clipboard_text(&qstring);
     }
 
-    fn on_add_row(mut self: core::pin::Pin<&mut Self>, target_visual_row: usize, row: ModelRow) {
-        if target_visual_row < 0 {
-            return;
-        }
-
-        let index = target_visual_row;
-
+    fn on_add_row(mut self: core::pin::Pin<&mut Self>, index: usize, row: ModelRow) {
         if index >= self.rows.len() {
             return;
         }
@@ -523,6 +515,7 @@ impl qobject::GuiHandler {
     }
 
     fn build_highlighted_label(&self, row: &ModelRow) -> QString {
+        println!("@@@@2 i am calling label");
         let plain_rust = row.display_label.to_string();
 
         if !row.search_hit || self.search_keyword.is_empty() {
