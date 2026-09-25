@@ -374,13 +374,13 @@ impl qobject::GuiHandler {
             return QString::from("");
         }
 
-        let visual_row = visual_row as usize;
+        let index = visual_row as usize;
 
-        if visual_row >= self.rows.len() {
+        if index >= self.rows.len() {
             return QString::from("");
         }
 
-        QString::from(&self.rows[visual_row].node.json_path)
+        QString::from(&self.rows[index].node.json_path)
     }
 
     fn collapse_json_node(mut self: core::pin::Pin<&mut Self>, visual_row: i32) {
@@ -421,20 +421,13 @@ impl qobject::GuiHandler {
         self.as_mut().end_reset_model();
     }
 
-    fn expand_json_node(mut self: core::pin::Pin<&mut Self>, visual_row: usize) {
+    fn expand_json_node(mut self: core::pin::Pin<&mut Self>, index: usize) {
         self.as_mut().begin_reset_model();
-
-        if visual_row < 0 {
-            return;
-        }
-
-        let index = visual_row as usize;
 
         if index >= self.rows.len() {
             return;
         }
 
-        // TODO: check if we need to use usize everywhere
         let selected_node = &self.rows[index];
 
         if selected_node.expanded {
@@ -453,7 +446,7 @@ impl qobject::GuiHandler {
             return; // No children
         }
 
-        let mut insert_row = visual_row;
+        let mut insert_row = index;
 
         for child in children {
             let display_label = self.build_label(&child);
@@ -471,6 +464,7 @@ impl qobject::GuiHandler {
             };
 
             self.as_mut().on_add_row(insert_row, r);
+
             insert_row += 1;
         }
 
