@@ -253,12 +253,6 @@ impl qobject::GuiHandler {
                 );
 
                 self.as_mut().highlight_row(row);
-
-                // Equivalent to:
-                // emit scrollToRow(row);
-                //
-                // Add your Rust equivalent here if needed.
-
                 return;
             }
 
