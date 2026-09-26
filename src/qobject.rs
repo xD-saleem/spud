@@ -337,15 +337,12 @@ impl qobject::GuiHandler {
         self.as_mut().rust_mut().mark_as_search_hit(row, true);
         self.as_mut().rust_mut().set_highlighted_row(Some(row));
 
-        let mut vector_roles = QVector::<i32>::default();
-
-        vector_roles.append(types::SEARCH_HIT_ROLE);
-        vector_roles.append(types::HIGHLIGHTED_LABEL_ROLE);
+        let roles = QVector::from([types::SEARCH_HIT_ROLE, types::HIGHLIGHTED_LABEL_ROLE]);
 
         let model_index = self.as_mut().index(row as i32, 0, &QModelIndex::default());
 
         self.as_mut()
-            .data_changed(&model_index, &model_index, &vector_roles);
+            .data_changed(&model_index, &model_index, &roles);
     }
 
     fn clear_highlighted_row(mut self: core::pin::Pin<&mut Self>) {
@@ -357,6 +354,14 @@ impl qobject::GuiHandler {
             self.as_mut().rust_mut().set_highlighted_row(None);
             return;
         }
+        let roles = QVector::from([types::SEARCH_HIT_ROLE, types::HIGHLIGHTED_LABEL_ROLE]);
+
+        let model_index = self
+            .as_mut()
+            .index(highlighted_row as i32, 0, &QModelIndex::default());
+
+        self.as_mut()
+            .data_changed(&model_index, &model_index, &roles);
 
         self.as_mut()
             .rust_mut()
