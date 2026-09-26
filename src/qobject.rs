@@ -523,7 +523,6 @@ impl qobject::GuiHandler {
             let r = ModelRow {
                 node: child,
                 display_label,
-                raw_slice_text: "".into(),
                 has_children,
                 expanded: false,
                 search_hit: false,

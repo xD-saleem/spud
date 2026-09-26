@@ -22,12 +22,8 @@ pub const EXPANDED_ROLE: i32 = USER_ROLE + 4;
 pub const SEARCH_HIT_ROLE: i32 = USER_ROLE + 5;
 pub const HIGHLIGHTED_LABEL_ROLE: i32 = USER_ROLE + 6;
 
-pub const COPY_VALUE_ROLE: i32 = USER_ROLE + 7;
-pub const COPYABLE_ROLE: i32 = USER_ROLE + 8;
-
 pub struct ModelRow {
     pub display_label: QString,
-    pub raw_slice_text: QString,
     pub has_children: bool,
     pub expanded: bool,
     pub search_hit: bool,

@@ -126,7 +126,6 @@ impl GuiHandlerRust {
             self.rows.push(ModelRow {
                 node,
                 display_label,
-                raw_slice_text: "".into(),
                 has_children,
                 expanded: false,
                 search_hit: false,

@@ -102,10 +102,6 @@ impl JsonViewerEngine {
         std::str::from_utf8(&mmap[start..=end]).unwrap_or("")
     }
 
-    pub fn data(&self) -> Option<&[u8]> {
-        self.mmap.as_ref().map(|m| &m[..])
-    }
-
     pub fn file_size(&self) -> usize {
         self.file_size
     }
