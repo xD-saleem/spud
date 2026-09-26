@@ -155,8 +155,6 @@ impl qobject::GuiHandler {
             return QVariant::default(); // Equivalent to returning {}
         }
 
-        println!(" MODEL ROW {:?}", row_idx);
-
         let row = match self.rows.get(row_idx as usize) {
             Some(r) => r,
             None => return QVariant::default(),
@@ -212,8 +210,6 @@ impl qobject::GuiHandler {
         let Some(index) = self.current_search_index else {
             return;
         };
-
-        println!("@@@ index found in {}", index);
 
         if index >= self.found_keywords.len() {
             return;
