@@ -5,7 +5,7 @@ use cxx_qt_lib::QString;
 use crate::{
     json_viewer_engine::JsonViewerEngine,
     types::types::{
-        JsonNode, ModelRow,
+        self, JsonNode, ModelRow,
         NodeType::{Array, Object, Value},
     },
 };
@@ -13,7 +13,10 @@ use crate::{
 pub struct GuiHandlerRust {
     pub engine: JsonViewerEngine,
     pub rows: Vec<ModelRow>,
+    pub found_keywords: Vec<types::SearchHit>,
     pub search_keyword: QString,
+    pub current_search_index: Option<usize>,
+    pub highlighted_row: Option<usize>,
 }
 
 impl Default for GuiHandlerRust {
@@ -21,7 +24,10 @@ impl Default for GuiHandlerRust {
         Self {
             engine: JsonViewerEngine::new(),
             search_keyword: "".into(),
+            found_keywords: Vec::new(),
             rows: vec![],
+            highlighted_row: None,
+            current_search_index: None,
         }
     }
 }
@@ -30,6 +36,9 @@ impl GuiHandlerRust {
     pub fn insert_row(&mut self, index: usize, row: ModelRow) {
         self.rows.insert(index, row);
     }
+    pub fn search_kewyord_search(&mut self, search_keyword: &QString) {
+        self.search_keyword = search_keyword.clone();
+    }
 
     pub fn remove_rows(&mut self, start_index: usize, end_index: usize) {
         self.rows.drain(start_index..end_index);
@@ -37,6 +46,34 @@ impl GuiHandlerRust {
 
     pub fn mark_as_expanded(&mut self, index: usize, expanded: bool) {
         self.rows[index].expanded = expanded
+    }
+
+    pub fn mark_as_search_hit(&mut self, index: usize, hit: bool) {
+        self.rows[index].search_hit = hit
+    }
+
+    pub fn set_highlighted_row(&mut self, row: Option<usize>) {
+        self.highlighted_row = row;
+    }
+
+    pub fn set_current_search_index(&mut self, row: Option<usize>) {
+        self.current_search_index = row;
+    }
+
+    pub fn search(&mut self, keyword: &str) {
+        self.found_keywords.clear();
+
+        //TODO async this
+        let rx = self.engine.search_keyword(keyword.to_string(), true);
+
+        while let Ok(hit) = rx.recv() {
+            self.found_keywords.push(hit);
+        }
+
+        println!(
+            "lenght of {} of found keywords: ",
+            self.found_keywords.len()
+        );
     }
 
     pub fn build_label(&self, node: &JsonNode) -> QString {
@@ -86,7 +123,7 @@ impl GuiHandlerRust {
             let has_children = node.node_type != Value;
             let depth = node.depth;
 
-            let r = ModelRow {
+            self.rows.push(ModelRow {
                 node,
                 display_label,
                 raw_slice_text: "".into(),
@@ -94,9 +131,7 @@ impl GuiHandlerRust {
                 expanded: false,
                 search_hit: false,
                 depth,
-            };
-
-            self.rows.push(r);
+            });
         }
 
         println!(

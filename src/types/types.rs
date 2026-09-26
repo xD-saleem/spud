@@ -1,5 +1,4 @@
 use cxx_qt_lib::QString;
-use serde::Serialize;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NodeType {
@@ -8,15 +7,9 @@ pub enum NodeType {
     Value,
 }
 
-pub enum FileType {
-    CSV,
-    JSONL,
-    JSON,
-}
-
-#[derive(Serialize)]
+#[derive(Debug, Clone)]
 pub struct SearchHit {
-    // pub node: JsonNode,
+    pub node: JsonNode,
     pub match_start: usize,
     pub match_end: usize,
 }
@@ -44,7 +37,6 @@ pub struct ModelRow {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct JsonNode {
-    //Should we convert to usize?
     pub start: usize, // First byte of the value
     pub end: usize,   // Last byte of the value
 
@@ -53,7 +45,6 @@ pub struct JsonNode {
 
     pub depth: u16,
     pub array_index: i32,
-    //TODO change to type
     pub node_type: NodeType,
 
     pub json_path: String,

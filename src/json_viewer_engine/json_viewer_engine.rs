@@ -1,16 +1,22 @@
-use std::{error::Error, fs::File, vec};
+use std::{
+    fs::File,
+    sync::{
+        Arc,
+        mpsc::{self, Receiver},
+    },
+    vec,
+};
 
 use aho_corasick::AhoCorasick;
 use bstr::ByteSlice;
-use csv::Writer;
 use memmap2::Mmap;
 
-use crate::types::types;
+use crate::types::types::{self, JsonNode, NodeType};
 
 #[derive(Default)]
 pub struct JsonViewerEngine {
     file_path: Option<String>,
-    mmap: Option<Mmap>,
+    mmap: Option<Arc<Mmap>>,
     file_size: usize,
 }
 
@@ -58,6 +64,7 @@ impl JsonViewerEngine {
             unsafe { Mmap::map(&file).map_err(|e| format!("JsonEngine: mmap failed: {e}"))? };
 
         self.file_size = mmap.len();
+        let mmap = Arc::new(mmap);
         self.mmap = Some(mmap);
         self.file_path = Some(file_path.to_string());
 
@@ -69,8 +76,8 @@ impl JsonViewerEngine {
             None => return "",
         };
 
-        let start = node.key_start as usize;
-        let end = node.key_end as usize;
+        let start = node.key_start;
+        let end = node.key_end;
 
         if end < start || end >= mmap.len() {
             return "";
@@ -85,8 +92,8 @@ impl JsonViewerEngine {
             None => return "",
         };
 
-        let start = node.start as usize;
-        let end = node.end as usize;
+        let start = node.start;
+        let end = node.end;
 
         if end < start || end >= mmap.len() {
             return "";
@@ -108,6 +115,7 @@ impl JsonViewerEngine {
             return Ok(Vec::new());
         };
 
+        // println!("{}", String::from_utf8_lossy(data));
         if data.is_empty() {
             return Ok(Vec::new());
         }
@@ -115,7 +123,7 @@ impl JsonViewerEngine {
         //This is root of the json path;
         let root = "$";
 
-        self.discover_children(0, (data.len() - 1), 0, &root)
+        self.discover_children(0, data.len() - 1, 0, &root)
     }
 
     fn discover_children(
@@ -128,9 +136,6 @@ impl JsonViewerEngine {
         let Some(data) = self.mmap.as_deref() else {
             return Ok(Vec::new());
         };
-
-        let begin = begin as usize;
-        let end = end as usize;
 
         if begin >= end {
             return Ok(Vec::new());
@@ -164,71 +169,108 @@ impl JsonViewerEngine {
         }
     }
 
-    pub fn export_to_file(
+    // pub fn export_to_file(
+    //     &self,
+    //     input: &[types::SearchHit],
+    //     file_type: &types::FileType,
+    // ) -> Result<(), Box<dyn Error>> {
+    //     match file_type {
+    //         types::FileType::CSV => {
+    //             let mut wtr = Writer::from_path("foo.csv")?;
+    //
+    //             for _hit in input {
+    //                 // self.value(node)
+    //                 // wtr.serialize(hit)?;
+    //             }
+    //
+    //             wtr.flush()?;
+    //         }
+    //         types::FileType::JSON => {}
+    //         types::FileType::JSONL => {}
+    //     }
+    //
+    //     Ok(())
+    // }
+
+    pub fn search_keyword(
         &self,
-        input: &[types::SearchHit],
-        file_type: &types::FileType,
-    ) -> Result<(), Box<dyn Error>> {
-        match file_type {
-            types::FileType::CSV => {
-                let mut wtr = Writer::from_path("foo.csv")?;
+        keyword: String,
+        case_insensitive: bool,
+    ) -> Receiver<types::SearchHit> {
+        let (tx, rx) = mpsc::channel();
 
-                for _hit in input {
-                    // self.value(node)
-                    // wtr.serialize(hit)?;
-                }
-
-                wtr.flush()?;
-            }
-            types::FileType::JSON => {}
-            types::FileType::JSONL => {}
-        }
-
-        Ok(())
-    }
-
-    pub fn search_keyword(&self, keyword: &str, case_insensitive: bool) -> Vec<types::SearchHit> {
-        let mut search_list = vec![];
-
-        let mmap = match self.mmap.as_deref() {
-            Some(bytes) => bytes,
-            None => return search_list,
+        let mmap = match &self.mmap {
+            Some(mmap) => Arc::clone(mmap),
+            None => return rx,
         };
 
         if keyword.is_empty() {
-            return search_list;
+            return rx;
         }
 
-        if case_insensitive {
-            let patterns = &[keyword];
-            let ac = AhoCorasick::builder()
-                .ascii_case_insensitive(true)
-                .build(patterns)
-                .unwrap();
+        let keyword = keyword.to_owned();
 
-            for mat in ac.find_iter(mmap) {
-                let start = mat.start();
-                let end = mat.end();
+        std::thread::spawn(move || {
+            if case_insensitive {
+                let patterns = &[keyword];
 
-                search_list.push(types::SearchHit {
-                    match_start: start,
-                    match_end: end,
-                });
+                let ac = AhoCorasick::builder()
+                    .ascii_case_insensitive(true)
+                    .build(patterns)
+                    .unwrap();
+
+                for mat in ac.find_iter(mmap.as_ref()) {
+                    let start = mat.start();
+                    let end = mat.end();
+
+                    let node_result = node_around_offset(start, &mmap);
+                    match node_result {
+                        Ok(node) => {
+                            if tx
+                                .send(types::SearchHit {
+                                    node,
+                                    match_start: start,
+                                    match_end: end,
+                                })
+                                .is_err()
+                            {
+                                break;
+                            }
+                        }
+                        Err(_err) => {
+                            eprintln!("Error resolving node at offset {}: {}", start, _err);
+                        }
+                    }
+                }
+            } else {
+                // Simple byte exact matching for case sensitive queries
+                for index in mmap.find_iter(&keyword) {
+                    let start = index;
+                    let end = index + keyword.len();
+
+                    let node_result = node_around_offset(start, &mmap);
+                    match node_result {
+                        Ok(node) => {
+                            if tx
+                                .send(types::SearchHit {
+                                    node,
+                                    match_start: start,
+                                    match_end: end,
+                                })
+                                .is_err()
+                            {
+                                break;
+                            }
+                        }
+                        Err(_err) => {
+                            eprintln!("Error resolving node at offset {}: {}", start, _err);
+                        }
+                    }
+                }
             }
-        } else {
-            // Simple byte-exact matching for case-sensitive queries
-            for index in mmap.find_iter(keyword) {
-                let start = index;
-                let end = index + keyword.len();
+        });
 
-                search_list.push(types::SearchHit {
-                    match_start: start,
-                    match_end: end,
-                });
-            }
-        }
-
-        search_list
+        rx
     }
 }
 
@@ -667,6 +709,63 @@ fn push_array_value_node(
     });
 }
 
+fn node_around_offset(offset: usize, m_data: &Mmap) -> Result<JsonNode, &'static str> {
+    let m_file_size = m_data.len();
+    if offset >= m_file_size {
+        return Err("Provided offset is completely out of bounds of the file");
+    }
+
+    // --- Backward Scan ---
+    let mut start = offset;
+    while start > 0 && m_data[start] != b',' && m_data[start] != b'{' && m_data[start] != b'[' {
+        start -= 1;
+    }
+
+    if m_data[start] == b',' || m_data[start] == b'{' || m_data[start] == b'[' {
+        start += 1;
+    }
+
+    // Skip leading whitespaces
+    while start < m_file_size && (m_data[start] as char).is_ascii_whitespace() {
+        start += 1;
+    }
+
+    // --- Forward Scan ---
+    let mut end = offset;
+    while end < m_file_size && m_data[end] != b',' && m_data[end] != b'}' && m_data[end] != b']' {
+        end += 1;
+    }
+
+    if end > start {
+        end -= 1;
+    }
+
+    // Trim trailing whitespaces
+    while end > start && (m_data[end] as char).is_ascii_whitespace() {
+        end -= 1;
+    }
+
+    // --- Type Evaluation ---
+    let node_type = if start < m_file_size && m_data[start] == b'{' {
+        NodeType::Object
+    } else if start < m_file_size && m_data[start] == b'[' {
+        NodeType::Array
+    } else {
+        NodeType::Value
+    };
+
+    Ok(JsonNode {
+        start,
+        end,
+        key_start: 0,
+        key_end: 0,
+        depth: 0,
+        array_index: -1,
+        node_type,
+        json_path: "".to_string(),
+    })
+}
+
 #[inline(always)]
 fn is_json_whitespace(c: u8) -> bool {
     c == b' ' || c == b'\n' || c == b'\r' || c == b'\t'
@@ -682,6 +781,14 @@ mod tests {
             .join("json_viewer_engine")
             .join("testdata")
             .join(name)
+    }
+
+    fn receive_found_keywords(rx: Receiver<types::SearchHit>) -> Vec<types::SearchHit> {
+        let mut found_keywords = Vec::new();
+        while let Ok(hit) = rx.recv() {
+            found_keywords.push(hit);
+        }
+        found_keywords
     }
 
     // #[test]
@@ -710,19 +817,24 @@ mod tests {
         let roots = engine.discover_roots().unwrap();
         assert_eq!(roots.len(), 3);
 
-        let found_keywords = engine.search_keyword("1", true);
+        let rx = engine.search_keyword("1".to_string(), true);
+        let found_keywords = receive_found_keywords(rx);
         assert_eq!(found_keywords.len(), 1);
 
-        let found_keywords = engine.search_keyword("2", true);
+        let rx = engine.search_keyword("2".to_string(), true);
+        let found_keywords = receive_found_keywords(rx);
         assert_eq!(found_keywords.len(), 1);
 
-        let found_keywords = engine.search_keyword("3", true);
+        let rx = engine.search_keyword("3".to_string(), true);
+        let found_keywords = receive_found_keywords(rx);
         assert_eq!(found_keywords.len(), 1);
 
-        let found_keywords = engine.search_keyword("id", true);
+        let rx = engine.search_keyword("id".to_string(), true);
+        let found_keywords = receive_found_keywords(rx);
         assert_eq!(found_keywords.len(), 3);
 
-        let found_keywords = engine.search_keyword("id", false);
+        let rx = engine.search_keyword("id".to_string(), false);
+        let found_keywords = receive_found_keywords(rx);
         assert_eq!(found_keywords.len(), 3);
     }
 
@@ -736,10 +848,12 @@ mod tests {
         let roots = engine.discover_roots().unwrap();
         assert_eq!(roots.len(), 2);
 
-        let found_keywords = engine.search_keyword("alice", true);
+        let rx = engine.search_keyword("alice".to_string(), true);
+        let found_keywords = receive_found_keywords(rx);
         assert_eq!(found_keywords.len(), 1);
 
-        let found_keywords = engine.search_keyword("bob", false);
+        let rx = engine.search_keyword("bob".to_string(), false);
+        let found_keywords = receive_found_keywords(rx);
         assert_eq!(found_keywords.len(), 0);
     }
 
@@ -753,7 +867,8 @@ mod tests {
         let roots = engine.discover_roots().unwrap();
         assert_eq!(roots.len(), 0);
 
-        let found_keywords = engine.search_keyword("alice", false);
+        let rx = engine.search_keyword("alice".to_string(), false);
+        let found_keywords = receive_found_keywords(rx);
         assert_eq!(found_keywords.len(), 0);
     }
 
@@ -767,7 +882,8 @@ mod tests {
         let roots = engine.discover_roots().unwrap();
         assert_eq!(roots.len(), 0);
 
-        let found_keywords = engine.search_keyword("alice", false);
+        let rx = engine.search_keyword("alice".to_string(), false);
+        let found_keywords = receive_found_keywords(rx);
         assert_eq!(found_keywords.len(), 0);
     }
 
@@ -781,7 +897,8 @@ mod tests {
         let roots = engine.discover_roots().unwrap();
         assert_eq!(roots.len(), 2);
 
-        let found_keywords = engine.search_keyword("escaped ", false);
+        let rx = engine.search_keyword("escaped ".to_string(), false);
+        let found_keywords = receive_found_keywords(rx);
         assert_eq!(found_keywords.len(), 1);
     }
 
@@ -795,7 +912,8 @@ mod tests {
         let roots = engine.discover_roots().unwrap();
         assert_eq!(roots.len(), 6);
 
-        let found_keywords = engine.search_keyword("null", false);
+        let rx = engine.search_keyword("null".to_string(), false);
+        let found_keywords = receive_found_keywords(rx);
         assert_eq!(found_keywords.len(), 1);
     }
 
@@ -809,7 +927,8 @@ mod tests {
         let roots = engine.discover_roots().unwrap();
         assert_eq!(roots.len(), 2);
 
-        let found_keywords = engine.search_keyword("London", true);
+        let rx = engine.search_keyword("London".to_string(), true);
+        let found_keywords = receive_found_keywords(rx);
         assert_eq!(found_keywords.len(), 1);
     }
 
@@ -821,8 +940,11 @@ mod tests {
         assert!(result.is_ok(), "load_file failed: {:?}", result.err());
 
         // 1. Case-insensitive search (ignore_case = true)
-        let results_insensitive_lower = engine.search_keyword("keyword", true);
-        let results_insensitive_upper = engine.search_keyword("KEYWORD", true);
+        let rx1 = engine.search_keyword("keyword".to_string(), true);
+        let rx2 = engine.search_keyword("KEYWORD".to_string(), true);
+
+        let results_insensitive_lower = receive_found_keywords(rx1);
+        let results_insensitive_upper = receive_found_keywords(rx2);
 
         assert!(
             !results_insensitive_lower.is_empty(),
@@ -835,8 +957,11 @@ mod tests {
         );
 
         // 2. Case-sensitive search (ignore_case = false)
-        let results_exact_lower = engine.search_keyword("keyword", false);
-        let results_exact_upper = engine.search_keyword("KEYWORD", false);
+        let rx3 = engine.search_keyword("keyword".to_string(), false);
+        let rx4 = engine.search_keyword("KEYWORD".to_string(), false);
+
+        let results_exact_lower = receive_found_keywords(rx3);
+        let results_exact_upper = receive_found_keywords(rx4);
 
         assert!(
             results_insensitive_lower.len() > results_exact_lower.len(),
@@ -848,7 +973,9 @@ mod tests {
         );
 
         // 3. Mixed-case value search
-        let results_email = engine.search_keyword("john.doe", true);
+        let rx = engine.search_keyword("john.doe".to_string(), true);
+
+        let results_email = receive_found_keywords(rx);
         assert!(
             !results_email.is_empty(),
             "Case-insensitive search should match mixed-case values like 'John.Doe@Example.COM'"

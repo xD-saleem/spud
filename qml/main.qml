@@ -90,12 +90,12 @@ ApplicationWindow {
                 TextField {
                     id: searchField
 
+
                     Layout.fillWidth: true
                     implicitHeight: 26
                     placeholderText: "Search..."
-
                     onAccepted: {
-                        // TODO: expose find() through cxx-qt
+                        guiHandler.search_keyword(text);
                     }
                 }
 
@@ -302,8 +302,6 @@ ApplicationWindow {
                         }
                     }
                 }
-
-
 
                 // delegate: Rectangle {
                 //     width: jsonListView.width

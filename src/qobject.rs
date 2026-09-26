@@ -3,10 +3,12 @@ use cxx_qt::CxxQtType;
 use cxx_qt_lib::QByteArray;
 use cxx_qt_lib::QString;
 use cxx_qt_lib::QVariant;
+use cxx_qt_lib::QVector;
 
 use crate::gui_handler::gui_handler::GuiHandlerRust;
 
 use crate::qobject::qobject::{QHash_i32_QByteArray, QModelIndex};
+use crate::types::types;
 use crate::types::types::DEPTH_ROLE;
 use crate::types::types::DISPLAY_LABEL_ROLE;
 use crate::types::types::EXPANDED_ROLE;
@@ -16,6 +18,7 @@ use crate::types::types::JsonNode;
 use crate::types::types::ModelRow;
 use crate::types::types::NodeType::Value;
 use crate::types::types::SEARCH_HIT_ROLE;
+use cxx_qt_lib::CaseSensitivity;
 
 #[cxx_qt::bridge]
 mod qobject {
@@ -38,6 +41,10 @@ mod qobject {
 
         include!("setClipboard.hpp");
         fn set_clipboard_text(text: &QString);
+
+        include!("cxx-qt-lib/qvector.h");
+        type QVector_i32 = cxx_qt_lib::QVector<i32>;
+
     }
 
     unsafe extern "RustQt" {
@@ -46,11 +53,24 @@ mod qobject {
         #[qml_element]
         type GuiHandler = super::GuiHandlerRust;
 
+        #[inherit]
+        #[qsignal]
+        #[cxx_name = "dataChanged"]
+        fn data_changed(
+            self: Pin<&mut Self>,
+            top_left: &QModelIndex,
+            bottom_right: &QModelIndex,
+            roles: &QVector_i32,
+        );
+
         #[qinvokable]
         fn load_file(self: Pin<&mut GuiHandler>, path: QString);
 
         #[qinvokable]
-        fn expand_json_node(self: Pin<&mut GuiHandler>, index: i32);
+        fn expand_json_node(self: Pin<&mut GuiHandler>, index: usize);
+
+        #[qinvokable]
+        fn search_keyword(self: Pin<&mut GuiHandler>, search_keyword: &QString);
 
         #[qinvokable]
         fn collapse_json_node(self: Pin<&mut GuiHandler>, index: i32);
@@ -89,6 +109,9 @@ mod qobject {
         fn beginInsertRows(self: Pin<&mut Self>, parent: QModelIndex, first: i32, last: i32);
 
         #[inherit]
+        fn index(self: Pin<&mut Self>, row: i32, column: i32, parent: &QModelIndex) -> QModelIndex;
+
+        #[inherit]
         #[rust_name = "end_insert_rows"]
         fn endInsertRows(self: Pin<&mut Self>);
 
@@ -100,18 +123,25 @@ mod qobject {
         #[rust_name = "end_remove_rows"]
         fn endRemoveRows(self: Pin<&mut Self>);
 
+        #[qsignal]
+        fn search_position_changed(self: Pin<&mut Self>, position: i32, total: i32);
+
+        #[qsignal]
+        fn scroll_to_row(self: Pin<&mut Self>, row: i32);
+
     }
 }
 
 impl qobject::GuiHandler {
     fn load_file(mut self: core::pin::Pin<&mut Self>, path: QString) {
-        println!("load_file() {}", path.to_string());
+        println!("load_file() {}", path);
         self.as_mut().clear();
 
         self.as_mut().begin_reset_model();
 
         let res = self.as_mut().rust_mut().load_file(path.to_string());
         if let Err(err) = res {
+            //TODO some errors here.
             panic!("Failed to load file: {}", err);
         }
 
@@ -119,7 +149,228 @@ impl qobject::GuiHandler {
         self.as_mut().end_reset_model();
     }
 
-    fn copy_path_to_clipboard(mut self: core::pin::Pin<&mut Self>, target_visual_row: i32) {
+    pub fn data(&self, index: &QModelIndex, role: i32) -> QVariant {
+        let row_idx = index.row();
+        if !index.is_valid() || row_idx < 0 || row_idx >= self.rows.len() as i32 {
+            return QVariant::default(); // Equivalent to returning {}
+        }
+
+        let row = match self.rows.get(row_idx as usize) {
+            Some(r) => r,
+            None => return QVariant::default(),
+        };
+
+        match role {
+            DISPLAY_LABEL_ROLE => QVariant::from(&row.display_label),
+            HAS_CHILDREN_ROLE => QVariant::from(&row.has_children),
+            DEPTH_ROLE => QVariant::from(&row.depth),
+            EXPANDED_ROLE => QVariant::from(&row.expanded),
+            SEARCH_HIT_ROLE => QVariant::from(&row.search_hit),
+            HIGHLIGHTED_LABEL_ROLE => QVariant::from(&self.build_highlighted_label(row)),
+            _ => QVariant::default(),
+        }
+    }
+
+    fn role_names(&self) -> QHash_i32_QByteArray {
+        let mut roles = QHash_i32_QByteArray::default();
+
+        roles.insert(DISPLAY_LABEL_ROLE, QByteArray::from("displayLabel"));
+        roles.insert(HAS_CHILDREN_ROLE, QByteArray::from("hasChildren"));
+        roles.insert(DEPTH_ROLE, QByteArray::from("depth"));
+        roles.insert(EXPANDED_ROLE, QByteArray::from("expanded"));
+        roles.insert(SEARCH_HIT_ROLE, QByteArray::from("searchHit"));
+        roles.insert(HIGHLIGHTED_LABEL_ROLE, QByteArray::from("highlightedLabel"));
+        // roles.insert(COPY_VALUE_ROLE, QByteArray::from("copyValue"));
+        // roles.insert(COPYABLE_ROLE, QByteArray::from("copyable"));
+
+        roles
+    }
+
+    fn search_keyword(mut self: core::pin::Pin<&mut Self>, search_keyword: &QString) {
+        println!("searching keyword: {}", search_keyword);
+        self.as_mut().clear_highlighted_row();
+
+        self.as_mut()
+            .rust_mut()
+            .search_kewyord_search(search_keyword);
+
+        self.as_mut().rust_mut().search(&search_keyword.to_string());
+
+        if self.found_keywords.is_empty() {
+            self.as_mut().search_position_changed(0, 0);
+            self.as_mut().scroll_to_row(0);
+        }
+
+        self.as_mut().rust_mut().set_current_search_index(Some(0));
+
+        self.show_current_search_result();
+    }
+
+    fn show_current_search_result(mut self: core::pin::Pin<&mut Self>) {
+        let Some(index) = self.current_search_index else {
+            return;
+        };
+
+        if index >= self.found_keywords.len() {
+            return;
+        }
+
+        let hit = self.found_keywords[index].clone();
+
+        println!(
+            "Hit: {:?} {:?} node: {:?} {:?}",
+            hit.match_start, hit.match_end, hit.node.start, hit.node.end
+        );
+
+        self.as_mut().reveal_and_highlight_result(&hit);
+    }
+
+    fn find_smallest_visible_container(
+        self: core::pin::Pin<&Self>,
+        hit: &types::SearchHit,
+    ) -> Option<usize> {
+        let mut best_row: Option<usize> = None;
+        let mut best_range: u64 = u64::MAX;
+
+        for idx in 0..self.rows.len() {
+            let candidate = &self.rows[idx];
+            let node = candidate.node.clone();
+
+            if !candidate.has_children {
+                continue;
+            }
+
+            let contains_match = hit.match_start >= node.start && hit.match_end <= node.end;
+
+            if !contains_match {
+                continue;
+            }
+
+            let range = node.end - node.start;
+
+            if (range as u64) < best_range {
+                best_range = range as u64;
+                best_row = Some(idx);
+            }
+        }
+
+        best_row
+    }
+
+    fn find_visible_match_row(
+        self: core::pin::Pin<&mut Self>,
+        hit: &types::SearchHit,
+    ) -> Option<usize> {
+        let mut best_row: Option<usize> = None;
+        let mut best_range: u64 = u64::MAX;
+
+        for idx in 0..self.rows.len() {
+            let candidate = &self.rows[idx];
+            let node = candidate.node.clone();
+
+            let contains_match = hit.match_start >= node.start && hit.match_end <= node.end;
+
+            if !contains_match {
+                continue;
+            }
+
+            if !candidate
+                .display_label
+                .contains(&self.search_keyword, CaseSensitivity::CaseInsensitive)
+            {
+                continue;
+            }
+
+            let range = node.end - node.start;
+
+            if (range as u64) < best_range {
+                best_range = range as u64;
+                best_row = Some(idx);
+            }
+        }
+
+        best_row
+    }
+
+    fn reveal_and_highlight_result(mut self: core::pin::Pin<&mut Self>, hit: &types::SearchHit) {
+        const MAXIMUM_EXPANSION_STEPS: usize = 256;
+
+        for _step in 0..MAXIMUM_EXPANSION_STEPS {
+            let match_row = self.as_mut().find_visible_match_row(hit);
+
+            if let Some(row) = match_row {
+                println!(
+                    "Highlighting match row: {} {}",
+                    row, self.rows[row].display_label
+                );
+
+                self.as_mut().highlight_row(row);
+                return;
+            }
+
+            let container_row = match self.as_ref().find_smallest_visible_container(hit) {
+                Some(row) => row,
+                None => {
+                    println!("No container found for exact match offset");
+                    return;
+                }
+            };
+
+            if self.rows[container_row].expanded {
+                println!(
+                    "Container already expanded, but leaf not found: {}",
+                    self.rows[container_row].display_label
+                );
+
+                return;
+            }
+
+            self.as_mut().expand_json_node(container_row);
+        }
+    }
+
+    fn highlight_row(mut self: core::pin::Pin<&mut Self>, row: usize) {
+        if row >= self.rows.len() {
+            return;
+        }
+
+        self.as_mut().rust_mut().mark_as_search_hit(row, true);
+        self.as_mut().rust_mut().set_highlighted_row(Some(row));
+
+        let roles = QVector::from([types::SEARCH_HIT_ROLE, types::HIGHLIGHTED_LABEL_ROLE]);
+
+        let model_index = self.as_mut().index(row as i32, 0, &QModelIndex::default());
+
+        self.as_mut()
+            .data_changed(&model_index, &model_index, &roles);
+    }
+
+    fn clear_highlighted_row(mut self: core::pin::Pin<&mut Self>) {
+        let Some(highlighted_row) = self.highlighted_row else {
+            return;
+        };
+
+        if highlighted_row >= self.rows.len() {
+            self.as_mut().rust_mut().set_highlighted_row(None);
+            return;
+        }
+        let roles = QVector::from([types::SEARCH_HIT_ROLE, types::HIGHLIGHTED_LABEL_ROLE]);
+
+        let model_index = self
+            .as_mut()
+            .index(highlighted_row as i32, 0, &QModelIndex::default());
+
+        self.as_mut()
+            .data_changed(&model_index, &model_index, &roles);
+
+        self.as_mut()
+            .rust_mut()
+            .mark_as_search_hit(highlighted_row, false);
+
+        self.as_mut().rust_mut().set_highlighted_row(None);
+    }
+
+    fn copy_path_to_clipboard(self: core::pin::Pin<&mut Self>, target_visual_row: i32) {
         if target_visual_row < 0 {
             return;
         }
@@ -137,8 +388,9 @@ impl qobject::GuiHandler {
 
         crate::qobject::qobject::set_clipboard_text(&path);
     }
+
     fn copy_text_to_clipboard(
-        mut self: core::pin::Pin<&mut Self>,
+        self: core::pin::Pin<&mut Self>,
         is_value_copy: bool,
         target_visual_row: i32,
     ) {
@@ -166,13 +418,7 @@ impl qobject::GuiHandler {
         crate::qobject::qobject::set_clipboard_text(&qstring);
     }
 
-    fn on_add_row(mut self: core::pin::Pin<&mut Self>, target_visual_row: i32, row: ModelRow) {
-        if target_visual_row < 0 {
-            return;
-        }
-
-        let index = target_visual_row as usize;
-
+    fn on_add_row(mut self: core::pin::Pin<&mut Self>, index: usize, row: ModelRow) {
         if index >= self.rows.len() {
             return;
         }
@@ -190,18 +436,18 @@ impl qobject::GuiHandler {
         self.as_mut().end_insert_rows();
     }
 
-    fn get_path(mut self: core::pin::Pin<&mut Self>, visual_row: i32) -> QString {
+    fn get_path(self: core::pin::Pin<&mut Self>, visual_row: i32) -> QString {
         if visual_row < 0 {
             return QString::from("");
         }
 
-        let visual_row = visual_row as usize;
+        let index = visual_row as usize;
 
-        if visual_row >= self.rows.len() {
+        if index >= self.rows.len() {
             return QString::from("");
         }
 
-        QString::from(&self.rows[visual_row].node.json_path)
+        QString::from(&self.rows[index].node.json_path)
     }
 
     fn collapse_json_node(mut self: core::pin::Pin<&mut Self>, visual_row: i32) {
@@ -242,20 +488,13 @@ impl qobject::GuiHandler {
         self.as_mut().end_reset_model();
     }
 
-    fn expand_json_node(mut self: core::pin::Pin<&mut Self>, visual_row: i32) {
+    fn expand_json_node(mut self: core::pin::Pin<&mut Self>, index: usize) {
         self.as_mut().begin_reset_model();
-
-        if visual_row < 0 {
-            return;
-        }
-
-        let index = visual_row as usize;
 
         if index >= self.rows.len() {
             return;
         }
 
-        // TODO: check if we need to use usize everywhere
         let selected_node = &self.rows[index];
 
         if selected_node.expanded {
@@ -274,7 +513,7 @@ impl qobject::GuiHandler {
             return; // No children
         }
 
-        let mut insert_row = visual_row;
+        let mut insert_row = index;
 
         for child in children {
             let display_label = self.build_label(&child);
@@ -292,7 +531,8 @@ impl qobject::GuiHandler {
             };
 
             self.as_mut().on_add_row(insert_row, r);
-            insert_row = insert_row + 1;
+
+            insert_row += 1;
         }
 
         self.as_mut().rust_mut().mark_as_expanded(index, true);
@@ -302,43 +542,6 @@ impl qobject::GuiHandler {
 
     fn row_count(&self, _parent: &QModelIndex) -> i32 {
         self.rust().rows.len() as i32
-    }
-
-    pub fn data(&self, index: &QModelIndex, role: i32) -> QVariant {
-        let row_idx = index.row();
-        if !index.is_valid() || row_idx < 0 || row_idx >= self.rows.len() as i32 {
-            return QVariant::default(); // Equivalent to returning {}
-        }
-
-        let row = match self.rows.get(row_idx as usize) {
-            Some(r) => r,
-            None => return QVariant::default(),
-        };
-
-        match role {
-            DISPLAY_LABEL_ROLE => QVariant::from(&row.display_label),
-            HAS_CHILDREN_ROLE => QVariant::from(&row.has_children),
-            DEPTH_ROLE => QVariant::from(&row.depth),
-            EXPANDED_ROLE => QVariant::from(&row.expanded),
-            SEARCH_HIT_ROLE => QVariant::from(&row.search_hit),
-            HIGHLIGHTED_LABEL_ROLE => QVariant::from(&self.build_highlighted_label(row)),
-            _ => QVariant::default(),
-        }
-    }
-
-    fn role_names(&self) -> QHash_i32_QByteArray {
-        let mut roles = QHash_i32_QByteArray::default();
-
-        roles.insert(DISPLAY_LABEL_ROLE, QByteArray::from("displayLabel"));
-        roles.insert(HAS_CHILDREN_ROLE, QByteArray::from("hasChildren"));
-        roles.insert(DEPTH_ROLE, QByteArray::from("depth"));
-        roles.insert(EXPANDED_ROLE, QByteArray::from("expanded"));
-        roles.insert(SEARCH_HIT_ROLE, QByteArray::from("searchHit"));
-        roles.insert(HIGHLIGHTED_LABEL_ROLE, QByteArray::from("highlightedLabel"));
-        // roles.insert(COPY_VALUE_ROLE, QByteArray::from("copyValue"));
-        // roles.insert(COPYABLE_ROLE, QByteArray::from("copyable"));
-
-        roles
     }
 
     fn build_highlighted_label(&self, row: &ModelRow) -> QString {
