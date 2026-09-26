@@ -30,7 +30,7 @@ impl JsonViewerEngine {
     }
 
     // Closes any currently mapped file and resets engine state.
-    pub fn close_file(&mut self) -> () {
+    pub fn close_file(&mut self) {
         self.file_path = None;
         // Dropping the Mmap instance automatically unmaps the memory (munmap).
         self.mmap = None;
@@ -107,7 +107,7 @@ impl JsonViewerEngine {
     }
 
     pub fn file_size(&self) -> usize {
-        return self.file_size;
+        self.file_size
     }
 
     pub fn discover_roots(&self) -> Result<Vec<types::JsonNode>, String> {
@@ -123,7 +123,7 @@ impl JsonViewerEngine {
         //This is root of the json path;
         let root = "$";
 
-        self.discover_children(0, data.len() - 1, 0, &root)
+        self.discover_children(0, data.len() - 1, 0, root)
     }
 
     fn discover_children(
@@ -275,7 +275,7 @@ impl JsonViewerEngine {
 }
 
 #[inline(always)]
-fn key_from_data<'a>(data: &'a [u8], key_start: usize, key_end: usize) -> &'a str {
+fn key_from_data(data: &[u8], key_start: usize, key_end: usize) -> &str {
     if key_start > key_end || key_end >= data.len() {
         return "";
     }
@@ -577,10 +577,10 @@ fn json_path_property(parent: &str, key: &str) -> String {
             .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '$');
 
     if simple {
-        return format!("{parent}.{key}");
+        format!("{parent}.{key}")
     } else {
         let escaped = key.replace('\\', "\\\\").replace('\'', "\\'");
-        return format!("{parent}['{escaped}']");
+        format!("{parent}['{escaped}']")
     }
 }
 
@@ -601,11 +601,11 @@ fn push_complex_node(
     json_path: &str,
 ) {
     nodes.push(types::JsonNode {
-        start: start,
-        end: end,
+        start,
+        end,
 
-        key_start: key_start,
-        key_end: key_end,
+        key_start,
+        key_end,
 
         depth,
 
@@ -637,10 +637,10 @@ fn push_value_node(
     }
 
     nodes.push(types::JsonNode {
-        start: start,
-        end: end,
-        key_start: key_start,
-        key_end: key_end,
+        start,
+        end,
+        key_start,
+        key_end,
         depth,
         array_index: -1,
         json_path: json_path.to_string(),
@@ -659,8 +659,8 @@ fn push_array_complex_node(
     json_path: &str,
 ) {
     nodes.push(types::JsonNode {
-        start: start,
-        end: end,
+        start,
+        end,
 
         key_start: 0,
         key_end: 0,
@@ -694,8 +694,8 @@ fn push_array_value_node(
     }
 
     nodes.push(types::JsonNode {
-        start: start,
-        end: end,
+        start,
+        end,
 
         key_start: 0,
         key_end: 0,
