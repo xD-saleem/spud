@@ -3,6 +3,7 @@ use cxx_qt::CxxQtType;
 use cxx_qt_lib::QByteArray;
 use cxx_qt_lib::QString;
 use cxx_qt_lib::QVariant;
+use cxx_qt_lib::QVector;
 
 use crate::gui_handler::gui_handler::GuiHandlerRust;
 
@@ -40,6 +41,10 @@ mod qobject {
 
         include!("setClipboard.hpp");
         fn set_clipboard_text(text: &QString);
+
+        include!("cxx-qt-lib/qvector.h");
+        type QVector_i32 = cxx_qt_lib::QVector<i32>;
+
     }
 
     unsafe extern "RustQt" {
@@ -47,6 +52,16 @@ mod qobject {
         #[base = QAbstractListModel]
         #[qml_element]
         type GuiHandler = super::GuiHandlerRust;
+
+        #[inherit]
+        #[qsignal]
+        #[cxx_name = "dataChanged"]
+        fn data_changed(
+            self: Pin<&mut Self>,
+            top_left: &QModelIndex,
+            bottom_right: &QModelIndex,
+            roles: &QVector_i32,
+        );
 
         #[qinvokable]
         fn load_file(self: Pin<&mut GuiHandler>, path: QString);
@@ -94,6 +109,9 @@ mod qobject {
         fn beginInsertRows(self: Pin<&mut Self>, parent: QModelIndex, first: i32, last: i32);
 
         #[inherit]
+        fn index(self: Pin<&mut Self>, row: i32, column: i32, parent: &QModelIndex) -> QModelIndex;
+
+        #[inherit]
         #[rust_name = "end_insert_rows"]
         fn endInsertRows(self: Pin<&mut Self>);
 
@@ -110,6 +128,7 @@ mod qobject {
 
         #[qsignal]
         fn scroll_to_row(self: Pin<&mut Self>, row: i32);
+
     }
 }
 
@@ -130,6 +149,45 @@ impl qobject::GuiHandler {
         self.as_mut().end_reset_model();
     }
 
+    pub fn data(&self, index: &QModelIndex, role: i32) -> QVariant {
+        let row_idx = index.row();
+        if !index.is_valid() || row_idx < 0 || row_idx >= self.rows.len() as i32 {
+            return QVariant::default(); // Equivalent to returning {}
+        }
+
+        println!(" MODEL ROW {:?}", row_idx);
+
+        let row = match self.rows.get(row_idx as usize) {
+            Some(r) => r,
+            None => return QVariant::default(),
+        };
+
+        match role {
+            DISPLAY_LABEL_ROLE => QVariant::from(&row.display_label),
+            HAS_CHILDREN_ROLE => QVariant::from(&row.has_children),
+            DEPTH_ROLE => QVariant::from(&row.depth),
+            EXPANDED_ROLE => QVariant::from(&row.expanded),
+            SEARCH_HIT_ROLE => QVariant::from(&row.search_hit),
+            HIGHLIGHTED_LABEL_ROLE => QVariant::from(&self.build_highlighted_label(row)),
+            _ => QVariant::default(),
+        }
+    }
+
+    fn role_names(&self) -> QHash_i32_QByteArray {
+        let mut roles = QHash_i32_QByteArray::default();
+
+        roles.insert(DISPLAY_LABEL_ROLE, QByteArray::from("displayLabel"));
+        roles.insert(HAS_CHILDREN_ROLE, QByteArray::from("hasChildren"));
+        roles.insert(DEPTH_ROLE, QByteArray::from("depth"));
+        roles.insert(EXPANDED_ROLE, QByteArray::from("expanded"));
+        roles.insert(SEARCH_HIT_ROLE, QByteArray::from("searchHit"));
+        roles.insert(HIGHLIGHTED_LABEL_ROLE, QByteArray::from("highlightedLabel"));
+        // roles.insert(COPY_VALUE_ROLE, QByteArray::from("copyValue"));
+        // roles.insert(COPYABLE_ROLE, QByteArray::from("copyable"));
+
+        roles
+    }
+
     fn search_keyword(mut self: core::pin::Pin<&mut Self>, search_keyword: &QString) {
         println!("searching keyword: {}", search_keyword);
         self.as_mut().clear_highlighted_row();
@@ -139,8 +197,6 @@ impl qobject::GuiHandler {
             .search_kewyord_search(search_keyword);
 
         self.as_mut().rust_mut().search(&search_keyword.to_string());
-
-        println!("found keywords @@@@@ {}", self.found_keywords.len());
 
         if self.found_keywords.is_empty() {
             self.as_mut().search_position_changed(0, 0);
@@ -284,6 +340,16 @@ impl qobject::GuiHandler {
 
         self.as_mut().rust_mut().mark_as_search_hit(row, true);
         self.as_mut().rust_mut().set_highlighted_row(Some(row));
+
+        let mut vector_roles = QVector::<i32>::default();
+
+        vector_roles.append(types::SEARCH_HIT_ROLE);
+        vector_roles.append(types::HIGHLIGHTED_LABEL_ROLE);
+
+        let model_index = self.as_mut().index(row as i32, 0, &QModelIndex::default());
+
+        self.as_mut()
+            .data_changed(&model_index, &model_index, &vector_roles);
     }
 
     fn clear_highlighted_row(mut self: core::pin::Pin<&mut Self>) {
@@ -477,45 +543,6 @@ impl qobject::GuiHandler {
         self.rust().rows.len() as i32
     }
 
-    pub fn data(&self, index: &QModelIndex, role: i32) -> QVariant {
-        let row_idx = index.row();
-        if !index.is_valid() || row_idx < 0 || row_idx >= self.rows.len() as i32 {
-            return QVariant::default(); // Equivalent to returning {}
-        }
-
-        println!(" MODEL ROW {:?}", row_idx);
-
-        let row = match self.rows.get(row_idx as usize) {
-            Some(r) => r,
-            None => return QVariant::default(),
-        };
-
-        match role {
-            DISPLAY_LABEL_ROLE => QVariant::from(&row.display_label),
-            HAS_CHILDREN_ROLE => QVariant::from(&row.has_children),
-            DEPTH_ROLE => QVariant::from(&row.depth),
-            EXPANDED_ROLE => QVariant::from(&row.expanded),
-            SEARCH_HIT_ROLE => QVariant::from(&row.search_hit),
-            HIGHLIGHTED_LABEL_ROLE => QVariant::from(&self.build_highlighted_label(row)),
-            _ => QVariant::default(),
-        }
-    }
-
-    fn role_names(&self) -> QHash_i32_QByteArray {
-        let mut roles = QHash_i32_QByteArray::default();
-
-        roles.insert(DISPLAY_LABEL_ROLE, QByteArray::from("displayLabel"));
-        roles.insert(HAS_CHILDREN_ROLE, QByteArray::from("hasChildren"));
-        roles.insert(DEPTH_ROLE, QByteArray::from("depth"));
-        roles.insert(EXPANDED_ROLE, QByteArray::from("expanded"));
-        roles.insert(SEARCH_HIT_ROLE, QByteArray::from("searchHit"));
-        roles.insert(HIGHLIGHTED_LABEL_ROLE, QByteArray::from("highlightedLabel"));
-        // roles.insert(COPY_VALUE_ROLE, QByteArray::from("copyValue"));
-        // roles.insert(COPYABLE_ROLE, QByteArray::from("copyable"));
-
-        roles
-    }
-
     fn build_highlighted_label(&self, row: &ModelRow) -> QString {
         let plain_rust = row.display_label.to_string();
 
@@ -524,7 +551,6 @@ impl qobject::GuiHandler {
         }
 
         let keyword_rust = self.search_keyword.to_string();
-        println!("@@@@@@@@@ {}", keyword_rust);
 
         if let Some(match_index) = plain_rust.to_lowercase().find(&keyword_rust.to_lowercase()) {
             let before = &plain_rust[..match_index];
