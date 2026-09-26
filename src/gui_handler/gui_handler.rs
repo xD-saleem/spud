@@ -17,6 +17,7 @@ pub struct GuiHandlerRust {
     pub search_keyword: QString,
     pub current_search_index: Option<usize>,
     pub highlighted_row: Option<usize>,
+    pub is_insensitive: bool,
 }
 
 impl Default for GuiHandlerRust {
@@ -28,6 +29,7 @@ impl Default for GuiHandlerRust {
             rows: vec![],
             highlighted_row: None,
             current_search_index: None,
+            is_insensitive: false,
         }
     }
 }
@@ -38,6 +40,10 @@ impl GuiHandlerRust {
     }
     pub fn search_kewyord_search(&mut self, search_keyword: &QString) {
         self.search_keyword = search_keyword.clone();
+    }
+
+    pub fn set_insensitive(&mut self, is_insensitive: bool) {
+        self.is_insensitive = is_insensitive;
     }
 
     pub fn remove_rows(&mut self, start_index: usize, end_index: usize) {
@@ -64,7 +70,9 @@ impl GuiHandlerRust {
         self.found_keywords.clear();
 
         //TODO async this
-        let rx = self.engine.search_keyword(keyword.to_string(), true);
+        let rx = self
+            .engine
+            .search_keyword(keyword.to_string(), self.is_insensitive);
 
         while let Ok(hit) = rx.recv() {
             self.found_keywords.push(hit);

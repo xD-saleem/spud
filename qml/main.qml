@@ -83,7 +83,7 @@ ApplicationWindow {
                     checkable: true
 
                     onClicked: {
-                        // TODO: expose toggle_case_insensitive through cxx-qt
+                        guiHandler.toggle_case_insensitive(checked);
                     }
                 }
 

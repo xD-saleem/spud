@@ -70,6 +70,9 @@ mod qobject {
         fn expand_json_node(self: Pin<&mut GuiHandler>, index: usize);
 
         #[qinvokable]
+        fn toggle_case_insensitive(self: Pin<&mut GuiHandler>, is_insensitive: bool);
+
+        #[qinvokable]
         fn search_keyword(self: Pin<&mut GuiHandler>, search_keyword: &QString);
 
         #[qinvokable]
@@ -222,6 +225,10 @@ impl qobject::GuiHandler {
             .set_current_search_index(Some(current_search_index));
 
         self.show_current_search_result();
+    }
+
+    fn toggle_case_insensitive(mut self: core::pin::Pin<&mut Self>, is_insensitive: bool) {
+        self.as_mut().rust_mut().set_insensitive(is_insensitive);
     }
 
     fn search_keyword(mut self: core::pin::Pin<&mut Self>, search_keyword: &QString) {
