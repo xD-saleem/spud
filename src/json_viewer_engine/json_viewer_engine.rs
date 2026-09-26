@@ -171,28 +171,28 @@ impl JsonViewerEngine {
         }
     }
 
-    pub fn export_to_file(
-        &self,
-        input: &[types::SearchHit],
-        file_type: &types::FileType,
-    ) -> Result<(), Box<dyn Error>> {
-        match file_type {
-            types::FileType::CSV => {
-                let mut wtr = Writer::from_path("foo.csv")?;
-
-                for _hit in input {
-                    // self.value(node)
-                    // wtr.serialize(hit)?;
-                }
-
-                wtr.flush()?;
-            }
-            types::FileType::JSON => {}
-            types::FileType::JSONL => {}
-        }
-
-        Ok(())
-    }
+    // pub fn export_to_file(
+    //     &self,
+    //     input: &[types::SearchHit],
+    //     file_type: &types::FileType,
+    // ) -> Result<(), Box<dyn Error>> {
+    //     match file_type {
+    //         types::FileType::CSV => {
+    //             let mut wtr = Writer::from_path("foo.csv")?;
+    //
+    //             for _hit in input {
+    //                 // self.value(node)
+    //                 // wtr.serialize(hit)?;
+    //             }
+    //
+    //             wtr.flush()?;
+    //         }
+    //         types::FileType::JSON => {}
+    //         types::FileType::JSONL => {}
+    //     }
+    //
+    //     Ok(())
+    // }
 
     pub fn search_keyword(
         &self,
@@ -785,6 +785,14 @@ mod tests {
             .join(name)
     }
 
+    fn receive_found_keywords(rx: Receiver<types::SearchHit>) -> Vec<types::SearchHit> {
+        let mut found_keywords = Vec::new();
+        while let Ok(hit) = rx.recv() {
+            found_keywords.push(hit);
+        }
+        found_keywords
+    }
+
     // #[test]
     // fn export_to_csv() {
     //     let mut engine = JsonViewerEngine::new();
@@ -811,20 +819,25 @@ mod tests {
         let roots = engine.discover_roots().unwrap();
         assert_eq!(roots.len(), 3);
 
-        // let found_keywords = engine.search_keyword("1", true);
-        // assert_eq!(found_keywords.len(), 1);
-        //
-        // let found_keywords = engine.search_keyword("2", true);
-        // assert_eq!(found_keywords.len(), 1);
-        //
-        // let found_keywords = engine.search_keyword("3", true);
-        // assert_eq!(found_keywords.len(), 1);
-        //
-        // let found_keywords = engine.search_keyword("id", true);
-        // assert_eq!(found_keywords.len(), 3);
-        //
-        // let found_keywords = engine.search_keyword("id", false);
-        // assert_eq!(found_keywords.len(), 3);
+        let rx = engine.search_keyword("1".to_string(), true);
+        let found_keywords = receive_found_keywords(rx);
+        assert_eq!(found_keywords.len(), 1);
+
+        let rx = engine.search_keyword("2".to_string(), true);
+        let found_keywords = receive_found_keywords(rx);
+        assert_eq!(found_keywords.len(), 1);
+
+        let rx = engine.search_keyword("3".to_string(), true);
+        let found_keywords = receive_found_keywords(rx);
+        assert_eq!(found_keywords.len(), 1);
+
+        let rx = engine.search_keyword("id".to_string(), true);
+        let found_keywords = receive_found_keywords(rx);
+        assert_eq!(found_keywords.len(), 3);
+
+        let rx = engine.search_keyword("id".to_string(), false);
+        let found_keywords = receive_found_keywords(rx);
+        assert_eq!(found_keywords.len(), 3);
     }
 
     #[test]
@@ -837,11 +850,13 @@ mod tests {
         let roots = engine.discover_roots().unwrap();
         assert_eq!(roots.len(), 2);
 
-        // let found_keywords = engine.search_keyword("alice", true);
-        // assert_eq!(found_keywords.len(), 1);
-        //
-        // let found_keywords = engine.search_keyword("bob", false);
-        // assert_eq!(found_keywords.len(), 0);
+        let rx = engine.search_keyword("alice".to_string(), true);
+        let found_keywords = receive_found_keywords(rx);
+        assert_eq!(found_keywords.len(), 1);
+
+        let rx = engine.search_keyword("bob".to_string(), false);
+        let found_keywords = receive_found_keywords(rx);
+        assert_eq!(found_keywords.len(), 0);
     }
 
     #[test]
@@ -854,8 +869,9 @@ mod tests {
         let roots = engine.discover_roots().unwrap();
         assert_eq!(roots.len(), 0);
 
-        // let found_keywords = engine.search_keyword("alice", false);
-        // assert_eq!(found_keywords.len(), 0);
+        let rx = engine.search_keyword("alice".to_string(), false);
+        let found_keywords = receive_found_keywords(rx);
+        assert_eq!(found_keywords.len(), 0);
     }
 
     #[test]
@@ -868,8 +884,9 @@ mod tests {
         let roots = engine.discover_roots().unwrap();
         assert_eq!(roots.len(), 0);
 
-        // let found_keywords = engine.search_keyword("alice", false);
-        // assert_eq!(found_keywords.len(), 0);
+        let rx = engine.search_keyword("alice".to_string(), false);
+        let found_keywords = receive_found_keywords(rx);
+        assert_eq!(found_keywords.len(), 0);
     }
 
     #[test]
@@ -882,8 +899,9 @@ mod tests {
         let roots = engine.discover_roots().unwrap();
         assert_eq!(roots.len(), 2);
 
-        // let found_keywords = engine.search_keyword("escaped ", false);
-        // assert_eq!(found_keywords.len(), 1);
+        let rx = engine.search_keyword("escaped ".to_string(), false);
+        let found_keywords = receive_found_keywords(rx);
+        assert_eq!(found_keywords.len(), 1);
     }
 
     #[test]
@@ -896,8 +914,9 @@ mod tests {
         let roots = engine.discover_roots().unwrap();
         assert_eq!(roots.len(), 6);
 
-        // let found_keywords = engine.search_keyword("null", false);
-        // assert_eq!(found_keywords.len(), 1);
+        let rx = engine.search_keyword("null".to_string(), false);
+        let found_keywords = receive_found_keywords(rx);
+        assert_eq!(found_keywords.len(), 1);
     }
 
     #[test]
@@ -910,8 +929,9 @@ mod tests {
         let roots = engine.discover_roots().unwrap();
         assert_eq!(roots.len(), 2);
 
-        // let found_keywords = engine.search_keyword("London", true);
-        // assert_eq!(found_keywords.len(), 1);
+        let rx = engine.search_keyword("London".to_string(), true);
+        let found_keywords = receive_found_keywords(rx);
+        assert_eq!(found_keywords.len(), 1);
     }
 
     #[test]
@@ -922,38 +942,46 @@ mod tests {
         assert!(result.is_ok(), "load_file failed: {:?}", result.err());
 
         // 1. Case-insensitive search (ignore_case = true)
-        // let results_insensitive_lower = engine.search_keyword("keyword", true);
-        // let results_insensitive_upper = engine.search_keyword("KEYWORD", true);
+        let rx1 = engine.search_keyword("keyword".to_string(), true);
+        let rx2 = engine.search_keyword("KEYWORD".to_string(), true);
 
-        // assert!(
-        //     !results_insensitive_lower.is_empty(),
-        //     "Should find matches when searching case-insensitively"
-        // );
-        // assert_eq!(
-        //     results_insensitive_lower.len(),
-        //     results_insensitive_upper.len(),
-        //     "Case-insensitive search should return identical result counts for uppercase and lowercase queries"
-        // );
+        let results_insensitive_lower = receive_found_keywords(rx1);
+        let results_insensitive_upper = receive_found_keywords(rx2);
+
+        assert!(
+            !results_insensitive_lower.is_empty(),
+            "Should find matches when searching case-insensitively"
+        );
+        assert_eq!(
+            results_insensitive_lower.len(),
+            results_insensitive_upper.len(),
+            "Case-insensitive search should return identical result counts for uppercase and lowercase queries"
+        );
 
         // 2. Case-sensitive search (ignore_case = false)
-        // let results_exact_lower = engine.search_keyword("keyword", false);
-        // let results_exact_upper = engine.search_keyword("KEYWORD", false);
+        let rx3 = engine.search_keyword("keyword".to_string(), false);
+        let rx4 = engine.search_keyword("KEYWORD".to_string(), false);
 
-        // assert!(
-        //     results_insensitive_lower.len() > results_exact_lower.len(),
-        //     "Case-insensitive search should yield more total matches than exact lowercase search"
-        // );
-        // assert!(
-        //     results_insensitive_upper.len() > results_exact_upper.len(),
-        //     "Case-insensitive search should yield more total matches than exact uppercase search"
-        // );
+        let results_exact_lower = receive_found_keywords(rx3);
+        let results_exact_upper = receive_found_keywords(rx4);
+
+        assert!(
+            results_insensitive_lower.len() > results_exact_lower.len(),
+            "Case-insensitive search should yield more total matches than exact lowercase search"
+        );
+        assert!(
+            results_insensitive_upper.len() > results_exact_upper.len(),
+            "Case-insensitive search should yield more total matches than exact uppercase search"
+        );
 
         // 3. Mixed-case value search
-        // let results_email = engine.search_keyword("john.doe", true);
-        // assert!(
-        //     !results_email.is_empty(),
-        //     "Case-insensitive search should match mixed-case values like 'John.Doe@Example.COM'"
-        // );
+        let rx = engine.search_keyword("john.doe".to_string(), true);
+
+        let results_email = receive_found_keywords(rx);
+        assert!(
+            !results_email.is_empty(),
+            "Case-insensitive search should match mixed-case values like 'John.Doe@Example.COM'"
+        );
     }
 
     #[test]
