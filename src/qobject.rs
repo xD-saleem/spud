@@ -73,6 +73,12 @@ mod qobject {
         fn search_keyword(self: Pin<&mut GuiHandler>, search_keyword: &QString);
 
         #[qinvokable]
+        fn next_search_result(self: Pin<&mut GuiHandler>);
+
+        #[qinvokable]
+        fn previous_search_result(self: Pin<&mut GuiHandler>);
+
+        #[qinvokable]
         fn collapse_json_node(self: Pin<&mut GuiHandler>, index: i32);
 
         #[qinvokable]
@@ -180,10 +186,41 @@ impl qobject::GuiHandler {
         roles.insert(EXPANDED_ROLE, QByteArray::from("expanded"));
         roles.insert(SEARCH_HIT_ROLE, QByteArray::from("searchHit"));
         roles.insert(HIGHLIGHTED_LABEL_ROLE, QByteArray::from("highlightedLabel"));
-        // roles.insert(COPY_VALUE_ROLE, QByteArray::from("copyValue"));
-        // roles.insert(COPYABLE_ROLE, QByteArray::from("copyable"));
-
         roles
+    }
+
+    fn previous_search_result(mut self: core::pin::Pin<&mut Self>) {
+        if self.found_keywords.is_empty() {
+            return;
+        }
+        let Some(index) = self.current_search_index else {
+            return;
+        };
+
+        let current_search_index = index - 1;
+
+        self.as_mut()
+            .rust_mut()
+            .set_current_search_index(Some(current_search_index));
+
+        self.show_current_search_result();
+    }
+
+    fn next_search_result(mut self: core::pin::Pin<&mut Self>) {
+        if self.found_keywords.is_empty() {
+            return;
+        }
+        let Some(index) = self.current_search_index else {
+            return;
+        };
+
+        let current_search_index = (index + 1) % self.found_keywords.len();
+
+        self.as_mut()
+            .rust_mut()
+            .set_current_search_index(Some(current_search_index));
+
+        self.show_current_search_result();
     }
 
     fn search_keyword(mut self: core::pin::Pin<&mut Self>, search_keyword: &QString) {
