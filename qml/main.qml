@@ -159,12 +159,15 @@ ApplicationWindow {
 
             ListView {
                 id: jsonListView
-
                 anchors.fill: parent
-
                 model: guiHandler
-
-                clip: true
+                Connections {
+                    target: guiHandler
+                    function onScrollToRow(row) {
+                        jsonListView.positionViewAtIndex(row, ListView.Center)
+                        jsonListView.currentIndex = row
+                    }
+                }
                 currentIndex: -1
                 boundsBehavior: Flickable.StopAtBounds
 

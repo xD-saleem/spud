@@ -133,6 +133,7 @@ mod qobject {
         fn search_position_changed(self: Pin<&mut Self>, position: i32, total: i32);
 
         #[qsignal]
+        #[cxx_name = "scrollToRow"]
         fn scroll_to_row(self: Pin<&mut Self>, row: i32);
 
     }
@@ -342,6 +343,7 @@ impl qobject::GuiHandler {
                 );
 
                 self.as_mut().highlight_row(row);
+                self.as_mut().scroll_to_row(row as i32);
                 return;
             }
 
