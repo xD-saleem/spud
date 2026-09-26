@@ -1,5 +1,4 @@
 use std::{
-    error::Error,
     fs::File,
     sync::{
         Arc,
@@ -10,7 +9,6 @@ use std::{
 
 use aho_corasick::AhoCorasick;
 use bstr::ByteSlice;
-use csv::Writer;
 use memmap2::Mmap;
 
 use crate::types::types::{self, JsonNode, NodeType};

@@ -258,7 +258,7 @@ impl qobject::GuiHandler {
     }
 
     fn find_visible_match_row(
-        mut self: core::pin::Pin<&mut Self>,
+        self: core::pin::Pin<&mut Self>,
         hit: &types::SearchHit,
     ) -> Option<usize> {
         let mut best_row: Option<usize> = None;
