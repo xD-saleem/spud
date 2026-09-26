@@ -7,12 +7,6 @@ pub enum NodeType {
     Value,
 }
 
-pub enum FileType {
-    CSV,
-    JSONL,
-    JSON,
-}
-
 #[derive(Debug, Clone)]
 pub struct SearchHit {
     pub node: JsonNode,
