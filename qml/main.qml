@@ -105,7 +105,7 @@ ApplicationWindow {
                     implicitHeight: 26
 
                     onClicked: {
-                        // TODO: expose previous_search_result()
+                      guiHandler.previous_search_result()
                     }
                 }
 
@@ -113,9 +113,8 @@ ApplicationWindow {
                     text: ">"
                     implicitWidth: 36
                     implicitHeight: 26
-
                     onClicked: {
-                        // TODO: expose next_search_result()
+                      guiHandler.next_search_result()
                     }
                 }
 
@@ -160,12 +159,15 @@ ApplicationWindow {
 
             ListView {
                 id: jsonListView
-
                 anchors.fill: parent
-
                 model: guiHandler
-
-                clip: true
+                Connections {
+                    target: guiHandler
+                    function onScrollToRow(row) {
+                        jsonListView.positionViewAtIndex(row, ListView.Center)
+                        jsonListView.currentIndex = row
+                    }
+                }
                 currentIndex: -1
                 boundsBehavior: Flickable.StopAtBounds
 
