@@ -20,8 +20,8 @@ url = "2"
 [build-dependencies]
 cxx-qt-build = "0.10.0"
 
-[build]
-rustflags = ["-C", "target-cpu=native"]
+# [build]
+# rustflags = ["-C", "target-cpu=native"]
 
 [profile.release]
 opt-level = 3
