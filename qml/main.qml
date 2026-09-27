@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Layouts
 import QtQuick.Dialogs
+import QtQuick.Layouts
 import com.spud.json
 
 ApplicationWindow {
@@ -18,17 +18,15 @@ ApplicationWindow {
     property string fileSizeString: "Size: ---"
     property string loadTimeString: "Load: ---"
 
-      GuiHandler {
-      id: guiHandler
-      }
+    GuiHandler {
+        id: guiHandler
+    }
 
     Component.onCompleted: {
         console.log("Loading JSON...")
         var path = "/home/slim/repos/saleem/rust/spud/src/json_viewer_engine/testdata/veryNested.json"
-        // var path = "/home/slim/repos/saleem/rust/spud/test.json"
         guiHandler.load_file(path)
     }
-
 
     header: Column {
         width: parent.width
@@ -82,21 +80,17 @@ ApplicationWindow {
                     implicitHeight: 26
                     checkable: true
 
-                    onClicked: {
-                        guiHandler.toggle_case_insensitive(checked);
-                    }
+                    onClicked: guiHandler.toggle_case_insensitive(checked)
                 }
 
                 TextField {
                     id: searchField
 
-
                     Layout.fillWidth: true
                     implicitHeight: 26
                     placeholderText: "Search..."
-                    onAccepted: {
-                        guiHandler.search_keyword(text);
-                    }
+
+                    onAccepted: guiHandler.search_keyword(text)
                 }
 
                 ToolButton {
@@ -104,18 +98,15 @@ ApplicationWindow {
                     implicitWidth: 36
                     implicitHeight: 26
 
-                    onClicked: {
-                      guiHandler.previous_search_result()
-                    }
+                    onClicked: guiHandler.previous_search_result()
                 }
 
                 ToolButton {
                     text: ">"
                     implicitWidth: 36
                     implicitHeight: 26
-                    onClicked: {
-                      guiHandler.next_search_result()
-                    }
+
+                    onClicked: guiHandler.next_search_result()
                 }
 
                 Text {
@@ -143,7 +134,6 @@ ApplicationWindow {
 
         onAccepted: {
             console.log("Selected:", selectedFile)
-
             guiHandler.load_file(selectedFile.toString())
         }
     }
@@ -159,8 +149,11 @@ ApplicationWindow {
 
             ListView {
                 id: jsonListView
+
                 anchors.fill: parent
                 model: guiHandler
+                currentIndex: -1
+                boundsBehavior: Flickable.StopAtBounds
 
                 Connections {
                     target: guiHandler
@@ -169,12 +162,11 @@ ApplicationWindow {
                         jsonListView.currentIndex = row
                         jsonListView.positionViewAtIndex(row, ListView.Center)
                     }
+
                     function onSearchPositionChanged(current, total) {
                         searchPosition.text = current + "/" + total
                     }
                 }
-                currentIndex: -1
-                boundsBehavior: Flickable.StopAtBounds
 
                 ScrollBar.vertical: ScrollBar {
                     policy: ScrollBar.AlwaysOn
@@ -276,7 +268,6 @@ ApplicationWindow {
                             activeJsonPath = path
                             selectedJson = displayLabel
 
-
                             if (mouse.button === Qt.RightButton) {
                                 rowContextMenu.popup()
                             }
@@ -288,6 +279,7 @@ ApplicationWindow {
 
                         MenuItem {
                             text: "Copy Key"
+
                             onTriggered: {
                                 guiHandler.copy_text_to_clipboard(false, index)
                             }
@@ -295,6 +287,7 @@ ApplicationWindow {
 
                         MenuItem {
                             text: "Copy Value"
+
                             onTriggered: {
                                 guiHandler.copy_text_to_clipboard(true, index)
                             }
@@ -309,16 +302,6 @@ ApplicationWindow {
                         }
                     }
                 }
-
-                // delegate: Rectangle {
-                //     width: jsonListView.width
-                //     height: 30
-                //
-                //     Text {
-                //         anchors.centerIn: parent
-                //         text: "Row " + index
-                //     }
-                // }
             }
         }
 
@@ -377,4 +360,3 @@ ApplicationWindow {
         }
     }
 }
-
