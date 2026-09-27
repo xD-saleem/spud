@@ -261,6 +261,8 @@ impl qobject::GuiHandler {
             return;
         }
 
+        self.as_mut().clear_highlighted_row();
+
         let hit = self.found_keywords[index].clone();
 
         println!(
@@ -404,7 +406,12 @@ impl qobject::GuiHandler {
             self.as_mut().rust_mut().set_highlighted_row(None);
             return;
         }
+
         let roles = QVector::from([types::SEARCH_HIT_ROLE, types::HIGHLIGHTED_LABEL_ROLE]);
+
+        self.as_mut()
+            .rust_mut()
+            .mark_as_search_hit(highlighted_row, false);
 
         let model_index = self
             .as_mut()
@@ -413,13 +420,8 @@ impl qobject::GuiHandler {
         self.as_mut()
             .data_changed(&model_index, &model_index, &roles);
 
-        self.as_mut()
-            .rust_mut()
-            .mark_as_search_hit(highlighted_row, false);
-
         self.as_mut().rust_mut().set_highlighted_row(None);
     }
-
     fn copy_path_to_clipboard(self: core::pin::Pin<&mut Self>, target_visual_row: i32) {
         if target_visual_row < 0 {
             return;
