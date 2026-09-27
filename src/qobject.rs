@@ -133,12 +133,12 @@ mod qobject {
         fn endRemoveRows(self: Pin<&mut Self>);
 
         #[qsignal]
-        fn search_position_changed(self: Pin<&mut Self>, position: i32, total: i32);
-
-        #[qsignal]
         #[cxx_name = "scrollToRow"]
         fn scroll_to_row(self: Pin<&mut Self>, row: i32);
 
+        #[qsignal]
+        #[cxx_name = "searchPositionChanged"]
+        fn search_position_changed(self: Pin<&mut Self>, current: i32, total: i32);
     }
 }
 
@@ -252,11 +252,12 @@ impl qobject::GuiHandler {
     }
 
     fn show_current_search_result(mut self: core::pin::Pin<&mut Self>) {
+        let found_keywords_size = self.found_keywords.len();
         let Some(index) = self.current_search_index else {
             return;
         };
 
-        if index >= self.found_keywords.len() {
+        if index >= found_keywords_size {
             return;
         }
 
@@ -268,6 +269,9 @@ impl qobject::GuiHandler {
         );
 
         self.as_mut().reveal_and_highlight_result(&hit);
+
+        self.as_mut()
+            .search_position_changed(index as i32 + 1, found_keywords_size as i32);
     }
 
     fn find_smallest_visible_container(
@@ -544,7 +548,7 @@ impl qobject::GuiHandler {
         let selected_node = &self.rows[index];
 
         if selected_node.expanded {
-            return; // already expanded
+            return;
         }
 
         let children = match self.engine.expand_node(&selected_node.node) {

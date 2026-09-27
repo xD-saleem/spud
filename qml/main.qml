@@ -161,11 +161,16 @@ ApplicationWindow {
                 id: jsonListView
                 anchors.fill: parent
                 model: guiHandler
+
                 Connections {
                     target: guiHandler
+
                     function onScrollToRow(row) {
-                        jsonListView.positionViewAtIndex(row, ListView.Center)
                         jsonListView.currentIndex = row
+                        jsonListView.positionViewAtIndex(row, ListView.Center)
+                    }
+                    function onSearchPositionChanged(current, total) {
+                        searchPosition.text = current + "/" + total
                     }
                 }
                 currentIndex: -1
