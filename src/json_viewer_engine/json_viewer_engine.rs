@@ -203,6 +203,7 @@ impl JsonViewerEngine {
             return rx;
         }
 
+        //TODO: fix me, should we check keyword is int or string or anything else?
         let keyword = keyword.to_owned();
 
         std::thread::spawn(move || {
