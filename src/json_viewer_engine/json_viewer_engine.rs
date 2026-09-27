@@ -111,7 +111,6 @@ impl JsonViewerEngine {
             return Ok(Vec::new());
         };
 
-        // println!("{}", String::from_utf8_lossy(data));
         if data.is_empty() {
             return Ok(Vec::new());
         }
