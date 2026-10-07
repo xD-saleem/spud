@@ -139,6 +139,9 @@ mod qobject {
         #[qsignal]
         #[cxx_name = "searchPositionChanged"]
         fn search_position_changed(self: Pin<&mut Self>, current: i32, total: i32);
+
+        #[qinvokable]
+        fn process_search_results(self: Pin<&mut GuiHandler>) -> bool;
     }
 }
 
@@ -157,6 +160,10 @@ impl qobject::GuiHandler {
 
         println!("load_file() end");
         self.as_mut().end_reset_model();
+    }
+
+    fn process_search_results(mut self: core::pin::Pin<&mut Self>) -> bool {
+        self.as_mut().rust_mut().process_search_results()
     }
 
     pub fn data(&self, index: &QModelIndex, role: i32) -> QVariant {
@@ -240,8 +247,10 @@ impl qobject::GuiHandler {
             .search_kewyord_search(search_keyword);
 
         self.as_mut().rust_mut().search(&search_keyword.to_string());
+        let found_keywords_empty = self.found_keywords.is_empty();
+        println!("found keywords {}", found_keywords_empty);
 
-        if self.found_keywords.is_empty() {
+        if found_keywords_empty {
             self.as_mut().search_position_changed(0, 0);
             self.as_mut().scroll_to_row(0);
         }

@@ -7,7 +7,13 @@ pub enum NodeType {
     Value,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SearchMessage {
+    Hit(SearchHit),
+    Finished,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SearchHit {
     pub node: JsonNode,
     pub match_start: usize,

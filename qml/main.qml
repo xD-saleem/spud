@@ -24,6 +24,19 @@ GuiHandler {
     id: guiHandler
 }
 
+Timer {
+    id: searchTimer
+    interval: 20
+    repeat: true
+    running: false
+
+    onTriggered: {
+        if (guiHandler.process_search_results()) {
+            stop()
+        }
+    }
+}
+
 Component.onCompleted: {
     console.log("Loading JSON...")
     var path = "/home/slim/repos/saleem/rust/spud/src/json_viewer_engine/testdata/veryNested.json"
@@ -123,39 +136,44 @@ header: Column {
                 }
             }
 
-            TextField {
-                id: searchField
-                Layout.fillWidth: true
-                implicitHeight: 28
-                placeholderText: "Search..."
-                color: isDarkMode ? "#d4d4d4" : "#111111"
-                placeholderTextColor: isDarkMode ? "#858585" : "#666666"
+            
+TextField {
+    id: searchField
+    Layout.fillWidth: true
+    implicitHeight: 28
+    placeholderText: "Search..."
+    color: isDarkMode ? "#d4d4d4" : "#111111"
+    placeholderTextColor: isDarkMode ? "#858585" : "#666666"
 
-                property bool hasSearched: false
-                property string lastSearchText: ""
+    property bool hasSearched: false
+    property string lastSearchText: ""
 
-                background: Rectangle {
-                    color: isDarkMode ? "#3c3c3c" : "#ffffff"
-                    border.color: isDarkMode ? "transparent" : "#cccccc"
-                    radius: 3
-                }
+    background: Rectangle {
+        color: isDarkMode ? "#3c3c3c" : "#ffffff"
+        border.color: isDarkMode ? "transparent" : "#cccccc"
+        radius: 3
+    }
 
-                onTextChanged: {
-                    if (text !== lastSearchText) {
-                        hasSearched = false
-                    }
-                }
+    onTextChanged: {
+        if (text !== lastSearchText) {
+            hasSearched = false
+        }
+    }
 
-                onAccepted: {
-                    if (!hasSearched) {
-                        guiHandler.search_keyword(text)
-                        lastSearchText = text
-                        hasSearched = true
-                    } else {
-                        guiHandler.next_search_result()
-                    }
-                }
-            }
+    onAccepted: {
+        if (!hasSearched) {
+            guiHandler.search_keyword(text)
+
+            // Start checking for results
+            searchTimer.start()
+
+            lastSearchText = text
+            hasSearched = true
+        } else {
+            guiHandler.next_search_result()
+        }
+    }
+}
 
             ToolButton {
                 text: "<"
