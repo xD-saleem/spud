@@ -81,6 +81,43 @@ impl GuiHandlerRust {
 
         self.active_search = Some(rx);
     }
+    // pub fn process_search_results(&mut self) -> (bool, bool) {
+    //     let Some(rx) = self.active_search.as_ref() else {
+    //         return (false, false);
+    //     };
+    //
+    //     let mut got_result = false;
+    //     let mut finished = false;
+    //
+    //     loop {
+    //         match rx.try_recv() {
+    //             Ok(types::SearchMessage::Hit(hit)) => {
+    //                 self.found_keywords.push(hit);
+    //                 got_result = true;
+    //             }
+    //
+    //             Ok(types::SearchMessage::Finished) => {
+    //                 finished = true;
+    //                 break;
+    //             }
+    //
+    //             Err(std::sync::mpsc::TryRecvError::Empty) => {
+    //                 break;
+    //             }
+    //
+    //             Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+    //                 finished = true;
+    //                 break;
+    //             }
+    //         }
+    //     }
+    //
+    //     if finished {
+    //         self.active_search = None;
+    //     }
+    //
+    //     (got_result, finished)
+    // }
 
     pub fn process_search_results(&mut self) -> bool {
         let Some(rx) = self.active_search.as_ref() else {
