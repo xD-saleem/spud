@@ -68,10 +68,6 @@ impl GuiHandlerRust {
         self.current_search_index = row;
     }
 
-    pub fn push_stuff(&mut self, hit: types::SearchHit) {
-        self.found_keywords.push(hit);
-    }
-
     pub fn search(&mut self, keyword: &str) {
         self.found_keywords.clear();
 

@@ -146,6 +146,10 @@ mod qobject {
 
         #[qinvokable]
         fn process_search_results(self: Pin<&mut GuiHandler>) -> QMap_QString_QVariant;
+
+        #[qinvokable]
+        fn show_search_results(self: Pin<&mut GuiHandler>);
+
     }
 }
 
@@ -257,6 +261,9 @@ impl qobject::GuiHandler {
             .search_kewyord_search(search_keyword);
 
         self.as_mut().rust_mut().search(&search_keyword.to_string());
+    }
+
+    fn show_search_results(mut self: core::pin::Pin<&mut Self>) {
         let found_keywords_empty = self.found_keywords.is_empty();
         println!("found keywords {}", found_keywords_empty);
 

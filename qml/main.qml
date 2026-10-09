@@ -37,6 +37,9 @@ Timer {
         if (result.is_finished) {
           stop();
         }
+        if (result.got_result){
+          guiHandler.show_search_results();
+        }
     }
 }
 
