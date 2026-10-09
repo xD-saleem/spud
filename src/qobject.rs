@@ -16,7 +16,6 @@ use crate::types::types::DISPLAY_LABEL_ROLE;
 use crate::types::types::EXPANDED_ROLE;
 use crate::types::types::HAS_CHILDREN_ROLE;
 use crate::types::types::HIGHLIGHTED_LABEL_ROLE;
-use crate::types::types::JsonNode;
 use crate::types::types::ModelRow;
 use crate::types::types::NodeType::Value;
 use crate::types::types::SEARCH_HIT_ROLE;
@@ -459,10 +458,9 @@ impl qobject::GuiHandler {
             return;
         }
 
-        //TODO remove cloning as we dont do this here.
-        let node: JsonNode = self.rows[target_visual_row as usize].node.clone();
+        let json_path = &self.rows[target_visual_row as usize].node.json_path;
 
-        let path = QString::from(node.json_path);
+        let path = QString::from(json_path);
 
         crate::qobject::qobject::set_clipboard_text(&path);
     }
@@ -482,13 +480,12 @@ impl qobject::GuiHandler {
             return;
         }
 
-        //TODO remove cloning as we dont do this here.
-        let node: JsonNode = self.rows[target_visual_row as usize].node.clone();
+        let node = &self.rows[target_visual_row as usize].node;
 
         let text = if is_value_copy {
-            self.engine.value(&node)
+            self.engine.value(node)
         } else {
-            self.engine.key(&node)
+            self.engine.key(node)
         };
 
         let qstring = QString::from(text);
