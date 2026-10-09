@@ -32,8 +32,6 @@ Timer {
 
     onTriggered: {
         var result = guiHandler.process_search_results();
-        console.log("@@ got_result", result.got_result);
-        console.log("@@ is_finished", result.is_finished);
         if (result.is_finished) {
           stop();
         }
