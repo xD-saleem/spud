@@ -1,3 +1,4 @@
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Dialogs
@@ -24,6 +25,7 @@ GuiHandler {
     id: guiHandler
 }
 
+// Poll the asynchronous Rust search.
 Timer {
     id: searchTimer
     interval: 20
@@ -31,20 +33,21 @@ Timer {
     running: false
 
     onTriggered: {
-        var result = guiHandler.process_search_results();
-        if (result.is_finished) {
-          stop();
-        }
-        if (result.got_result){
-          guiHandler.show_search_results();
-        }
+        const result = guiHandler.process_search_results()
+
+        if (result.got_result)
+            guiHandler.show_search_results()
+
+        if (result.is_finished)
+            stop()
     }
 }
 
 Component.onCompleted: {
     console.log("Loading JSON...")
-    var path = "/home/slim/repos/saleem/rust/spud/src/json_viewer_engine/testdata/veryNested.json"
-    guiHandler.load_file(path)
+    guiHandler.load_file(
+        "/home/slim/repos/saleem/rust/spud/src/json_viewer_engine/testdata/veryNested.json"
+    )
 }
 
 header: Column {
@@ -56,21 +59,27 @@ header: Column {
 
         Menu {
             title: "File"
+
             MenuItem {
                 text: "Open..."
                 onTriggered: fileDialog.open()
             }
+
             MenuSeparator {}
+
             MenuItem {
                 text: "Exit"
                 onTriggered: Qt.quit()
             }
         }
 
-        Menu { title: "Edit" }
+        Menu {
+            title: "Edit"
+        }
 
         Menu {
             title: "View"
+
             MenuItem { text: "Expand All\tShift+Alt+Right" }
             MenuItem { text: "Expand Next Level\tAlt+Right" }
             MenuSeparator {}
@@ -83,12 +92,15 @@ header: Column {
             MenuItem { text: "Hide Status Bar"; checkable: true }
         }
 
-        Menu { title: "Help" }
+        Menu {
+            title: "Help"
+        }
     }
 
     ToolBar {
         width: parent.width
         height: 40
+
         background: Rectangle {
             color: isDarkMode ? "#252526" : "#e0e0e0"
         }
@@ -100,99 +112,126 @@ header: Column {
             spacing: 6
 
             ToolButton {
+                id: caseInsensitiveButton
+
                 text: "Aa"
                 implicitWidth: 36
                 implicitHeight: 28
                 checkable: true
+
                 contentItem: Text {
-                    text: parent.text
+                    text: caseInsensitiveButton.text
                     color: isDarkMode ? "#ffffff" : "#111111"
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
-                    font: parent.font
                 }
+
                 background: Rectangle {
-                    color: parent.checked 
-                        ? (isDarkMode ? "#094771" : "#007acc") 
-                        : (parent.hovered ? (isDarkMode ? "#2a2d2e" : "#d0d0d0") : "transparent")
+                    color: caseInsensitiveButton.checked
+                        ? (isDarkMode ? "#094771" : "#007acc")
+                        : (caseInsensitiveButton.hovered
+                           ? (isDarkMode ? "#2a2d2e" : "#d0d0d0")
+                           : "transparent")
                     radius: 3
                 }
+
                 onClicked: guiHandler.toggle_case_insensitive(checked)
             }
 
             ToolButton {
+                id: regexButton
+
                 text: ".*"
                 implicitWidth: 36
                 implicitHeight: 28
                 checkable: true
+
                 contentItem: Text {
-                    text: parent.text
+                    text: regexButton.text
                     color: isDarkMode ? "#ffffff" : "#111111"
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
-                    font: parent.font
                 }
+
                 background: Rectangle {
-                    color: parent.checked 
-                        ? (isDarkMode ? "#094771" : "#007acc") 
-                        : (parent.hovered ? (isDarkMode ? "#2a2d2e" : "#d0d0d0") : "transparent")
+                    color: regexButton.checked
+                        ? (isDarkMode ? "#094771" : "#007acc")
+                        : (regexButton.hovered
+                           ? (isDarkMode ? "#2a2d2e" : "#d0d0d0")
+                           : "transparent")
                     radius: 3
                 }
+
+                // Connect this to a Rust regex-mode method when available.
             }
 
-TextField {
-    id: searchField
-    Layout.fillWidth: true
-    implicitHeight: 28
-    placeholderText: "Search..."
-    color: isDarkMode ? "#d4d4d4" : "#111111"
-    placeholderTextColor: isDarkMode ? "#858585" : "#666666"
+            TextField {
+                id: searchField
 
-    property bool hasSearched: false
-    property string lastSearchText: ""
+                Layout.fillWidth: true
+                implicitHeight: 28
+                placeholderText: "Search..."
+                color: isDarkMode ? "#d4d4d4" : "#111111"
+                placeholderTextColor: isDarkMode ? "#858585" : "#666666"
+                selectByMouse: true
 
-    background: Rectangle {
-        color: isDarkMode ? "#3c3c3c" : "#ffffff"
-        border.color: isDarkMode ? "transparent" : "#cccccc"
-        radius: 3
-    }
+                property bool hasSearched: false
+                property string lastSearchText: ""
 
-    onTextChanged: {
-        if (text !== lastSearchText) {
-            hasSearched = false
-        }
-    }
+                background: Rectangle {
+                    color: isDarkMode ? "#3c3c3c" : "#ffffff"
+                    border.color: isDarkMode ? "transparent" : "#cccccc"
+                    radius: 3
+                }
 
-    onAccepted: {
-        if (!hasSearched) {
-            guiHandler.search_keyword(text)
+                onTextChanged: {
+                    if (text !== lastSearchText)
+                        hasSearched = false
+                }
 
-            // Start checking for results
-            searchTimer.start()
+                onAccepted: {
+                    const query = text.trim()
 
-            lastSearchText = text
-            hasSearched = true
-        } else {
-            guiHandler.next_search_result()
-        }
-    }
-}
+                    if (query.length === 0)
+                        return
+
+                    if (!hasSearched || query !== lastSearchText) {
+                        searchTimer.stop()
+
+                        guiHandler.search_keyword(query)
+
+                        lastSearchText = query
+                        hasSearched = true
+
+                        searchTimer.start()
+                    } else {
+                        guiHandler.next_search_result()
+                    }
+                }
+            }
 
             ToolButton {
                 text: "<"
                 implicitWidth: 32
                 implicitHeight: 28
+
+                ToolTip.visible: hovered
+                ToolTip.text: "Previous search result"
+
                 contentItem: Text {
                     text: parent.text
                     color: isDarkMode ? "#ffffff" : "#111111"
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
-                    font: parent.font
                 }
+
                 background: Rectangle {
-                    color: parent.hovered ? (isDarkMode ? "#2a2d2e" : "#d0d0d0") : "transparent"
+                    color: parent.hovered
+                        ? (isDarkMode ? "#2a2d2e" : "#d0d0d0")
+                        : "transparent"
                     radius: 3
                 }
+
                 onClicked: guiHandler.previous_search_result()
             }
 
@@ -200,22 +239,30 @@ TextField {
                 text: ">"
                 implicitWidth: 32
                 implicitHeight: 28
+
+                ToolTip.visible: hovered
+                ToolTip.text: "Next search result"
+
                 contentItem: Text {
                     text: parent.text
                     color: isDarkMode ? "#ffffff" : "#111111"
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
-                    font: parent.font
                 }
+
                 background: Rectangle {
-                    color: parent.hovered ? (isDarkMode ? "#2a2d2e" : "#d0d0d0") : "transparent"
+                    color: parent.hovered
+                        ? (isDarkMode ? "#2a2d2e" : "#d0d0d0")
+                        : "transparent"
                     radius: 3
                 }
+
                 onClicked: guiHandler.next_search_result()
             }
 
             Text {
                 id: searchPosition
+
                 Layout.preferredWidth: 55
                 text: "0/0"
                 color: isDarkMode ? "#cccccc" : "#333333"
@@ -224,26 +271,30 @@ TextField {
                 verticalAlignment: Text.AlignVCenter
             }
 
-            MenuSeparator {}
+            ToolSeparator {}
 
-            // Theme Toggle Button
             ToolButton {
                 text: isDarkMode ? "🌙" : "☀️"
                 implicitWidth: 36
                 implicitHeight: 28
+
                 ToolTip.visible: hovered
                 ToolTip.text: "Toggle Dark/Light Mode"
+
                 contentItem: Text {
                     text: parent.text
                     color: isDarkMode ? "#ffffff" : "#111111"
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
-                    font: parent.font
                 }
+
                 background: Rectangle {
-                    color: parent.hovered ? (isDarkMode ? "#2a2d2e" : "#d0d0d0") : "transparent"
+                    color: parent.hovered
+                        ? (isDarkMode ? "#2a2d2e" : "#d0d0d0")
+                        : "transparent"
                     radius: 3
                 }
+
                 onClicked: isDarkMode = !isDarkMode
             }
         }
@@ -252,8 +303,10 @@ TextField {
 
 FileDialog {
     id: fileDialog
+
     title: "Open JSON"
     nameFilters: ["JSON files (*.json)", "All files (*)"]
+
     onAccepted: {
         console.log("Selected:", selectedFile)
         guiHandler.load_file(selectedFile.toString())
@@ -271,17 +324,24 @@ ColumnLayout {
 
         ListView {
             id: jsonListView
+
             anchors.fill: parent
             model: guiHandler
             currentIndex: -1
             boundsBehavior: Flickable.StopAtBounds
+            clip: true
 
             Connections {
                 target: guiHandler
 
                 function onScrollToRow(row) {
+                    if (row < 0 || row >= jsonListView.count)
+                        return
+
                     jsonListView.currentIndex = row
-                    jsonListView.positionViewAtIndex(row, ListView.Center)
+                    jsonListView.positionViewAtIndex(
+                        row, ListView.Contain
+                    )
                 }
 
                 function onSearchPositionChanged(current, total) {
@@ -307,11 +367,27 @@ ColumnLayout {
                 width: jsonListView.width
                 height: 26
 
-                color: searchHit 
+                color: searchHit
                     ? (isDarkMode ? "#37373d" : "#d6d6d6")
-                    : (ListView.isCurrentItem 
-                        ? (isDarkMode ? "#2a2d2e" : "#cce4f7")
-                        : (isDarkMode ? "transparent" : (index % 2 === 0 ? "#ffffff" : "#f7fbff")))
+                    : (ListView.isCurrentItem
+                       ? (isDarkMode ? "#2a2d2e" : "#cce4f7")
+                       : (isDarkMode
+                          ? "transparent"
+                          : (index % 2 === 0 ? "#ffffff" : "#f7fbff")))
+
+                // Row selection is handled separately from expansion.
+                TapHandler {
+                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+
+                    onTapped: function(eventPoint, button) {
+                        jsonListView.currentIndex = index
+                        activeJsonPath = guiHandler.get_path(index)
+                        selectedJson = displayLabel
+
+                        if (button === Qt.RightButton)
+                            rowContextMenu.popup()
+                    }
+                }
 
                 RowLayout {
                     anchors.fill: parent
@@ -328,23 +404,22 @@ ColumnLayout {
 
                         Text {
                             anchors.centerIn: parent
-                            text: hasChildren ? (expanded ? "▾" : "▸") : ""
+                            text: hasChildren
+                                ? (expanded ? "▾" : "▸")
+                                : ""
                             color: isDarkMode ? "#858585" : "#555555"
                             font.pixelSize: 12
-                            horizontalAlignment: Text.AlignHCenter
-                            verticalAlignment: Text.AlignVCenter
                         }
 
-                        MouseArea {
-                            anchors.fill: parent
+                        TapHandler {
                             enabled: hasChildren
-                            onClicked: function(mouse) {
-                                mouse.accepted = true
-                                if (expanded) {
+                            acceptedButtons: Qt.LeftButton
+
+                            onTapped: {
+                                if (expanded)
                                     guiHandler.collapse_json_node(index)
-                                } else {
+                                else
                                     guiHandler.expand_json_node(index)
-                                }
                             }
                         }
                     }
@@ -352,6 +427,7 @@ ColumnLayout {
                     Text {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
+
                         text: highlightedLabel
                         textFormat: Text.RichText
                         font.family: "Consolas"
@@ -362,43 +438,32 @@ ColumnLayout {
                     }
                 }
 
-                MouseArea {
-                    anchors.fill: parent
-                    acceptedButtons: Qt.LeftButton | Qt.RightButton
-                    z: -1
-
-                    onClicked: {
-                        jsonListView.currentIndex = index
-                        let path = guiHandler.get_path(index)
-                        activeJsonPath = path
-                        selectedJson = displayLabel
-
-                        if (mouse.button === Qt.RightButton) {
-                            rowContextMenu.popup()
-                        }
-                    }
-                }
-
                 Menu {
                     id: rowContextMenu
+
                     MenuItem {
                         text: "Copy Key"
-                        onTriggered: guiHandler.copy_text_to_clipboard(false, index)
+                        onTriggered:
+                            guiHandler.copy_text_to_clipboard(false, index)
                     }
+
                     MenuItem {
                         text: "Copy Value"
-                        onTriggered: guiHandler.copy_text_to_clipboard(true, index)
+                        onTriggered:
+                            guiHandler.copy_text_to_clipboard(true, index)
                     }
+
                     MenuItem {
                         text: "Copy Path"
-                        onTriggered: guiHandler.copy_path_to_clipboard(index)
+                        onTriggered:
+                            guiHandler.copy_path_to_clipboard(index)
                     }
                 }
             }
         }
     }
 
-    // JSONPath Bar
+    // JSONPath bar
     Rectangle {
         Layout.fillWidth: true
         height: 24
@@ -410,14 +475,17 @@ ColumnLayout {
             anchors.left: parent.left
             anchors.leftMargin: 10
             anchors.verticalCenter: parent.verticalCenter
+
             text: activeJsonPath
             color: isDarkMode ? "#9cdcfe" : "#005cc5"
             font.family: "Consolas"
             font.pixelSize: 12
+            elide: Text.ElideMiddle
+            width: parent.width - 20
         }
     }
 
-    // Status Bar
+    // Status bar
     Rectangle {
         Layout.fillWidth: true
         height: 24
@@ -435,7 +503,9 @@ ColumnLayout {
                 verticalAlignment: Text.AlignVCenter
             }
 
-            Item { Layout.fillWidth: true }
+            Item {
+                Layout.fillWidth: true
+            }
 
             Text {
                 text: loadTimeString
@@ -446,6 +516,5 @@ ColumnLayout {
         }
     }
 }
-
-
 }
+
