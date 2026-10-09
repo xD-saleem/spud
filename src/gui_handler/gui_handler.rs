@@ -1,23 +1,24 @@
-use std::ops::Add;
+use std::{ops::Add, sync::mpsc::Receiver};
 
 use cxx_qt_lib::QString;
 
 use crate::{
     json_viewer_engine::JsonViewerEngine,
     types::types::{
-        self, JsonNode, ModelRow,
+        self,
         NodeType::{Array, Object, Value},
     },
 };
 
 pub struct GuiHandlerRust {
     pub engine: JsonViewerEngine,
-    pub rows: Vec<ModelRow>,
+    pub rows: Vec<types::ModelRow>,
     pub found_keywords: Vec<types::SearchHit>,
     pub search_keyword: QString,
     pub current_search_index: Option<usize>,
     pub highlighted_row: Option<usize>,
     pub is_insensitive: bool,
+    pub active_search: Option<Receiver<types::SearchMessage>>,
 }
 
 impl Default for GuiHandlerRust {
@@ -30,12 +31,13 @@ impl Default for GuiHandlerRust {
             highlighted_row: None,
             current_search_index: None,
             is_insensitive: false,
+            active_search: None,
         }
     }
 }
 
 impl GuiHandlerRust {
-    pub fn insert_row(&mut self, index: usize, row: ModelRow) {
+    pub fn insert_row(&mut self, index: usize, row: types::ModelRow) {
         self.rows.insert(index, row);
     }
     pub fn search_kewyord_search(&mut self, search_keyword: &QString) {
@@ -69,22 +71,54 @@ impl GuiHandlerRust {
     pub fn search(&mut self, keyword: &str) {
         self.found_keywords.clear();
 
-        //TODO async this
         let rx = self
             .engine
             .search_keyword(keyword.to_string(), self.is_insensitive);
 
-        while let Ok(hit) = rx.recv() {
-            self.found_keywords.push(hit);
-        }
-
-        println!(
-            "lenght of {} of found keywords: ",
-            self.found_keywords.len()
-        );
+        self.active_search = Some(rx);
     }
 
-    pub fn build_label(&self, node: &JsonNode) -> QString {
+    pub fn process_search_results(&mut self) -> (bool, bool) {
+        let Some(rx) = self.active_search.as_ref() else {
+            return (false, false);
+        };
+
+        let mut got_result = false;
+        let mut is_finished = false;
+
+        loop {
+            match rx.try_recv() {
+                Ok(types::SearchMessage::Hit(hit)) => {
+                    self.found_keywords.push(hit);
+                    got_result = true;
+                }
+
+                Ok(types::SearchMessage::Finished) => {
+                    is_finished = true;
+                    break;
+                }
+
+                Err(std::sync::mpsc::TryRecvError::Empty) => {
+                    break;
+                }
+
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                    is_finished = true;
+                    break;
+                }
+            }
+        }
+
+        if is_finished {
+            self.active_search = None;
+        }
+
+        println!("length of found keywords: {}", self.found_keywords.len());
+
+        (got_result, is_finished)
+    }
+
+    pub fn build_label(&self, node: &types::JsonNode) -> QString {
         let mut label;
         if node.array_index >= 0 {
             label = QString::from(format!("[{}]", node.array_index));
@@ -131,7 +165,7 @@ impl GuiHandlerRust {
             let has_children = node.node_type != Value;
             let depth = node.depth;
 
-            self.rows.push(ModelRow {
+            self.rows.push(types::ModelRow {
                 node,
                 display_label,
                 has_children,

@@ -191,7 +191,7 @@ impl JsonViewerEngine {
         &self,
         keyword: String,
         case_insensitive: bool,
-    ) -> Receiver<types::SearchHit> {
+    ) -> Receiver<types::SearchMessage> {
         let (tx, rx) = mpsc::channel();
 
         let mmap = match &self.mmap {
@@ -223,11 +223,11 @@ impl JsonViewerEngine {
                     match node_result {
                         Ok(node) => {
                             if tx
-                                .send(types::SearchHit {
+                                .send(types::SearchMessage::Hit(types::SearchHit {
                                     node,
                                     match_start: start,
                                     match_end: end,
-                                })
+                                }))
                                 .is_err()
                             {
                                 break;
@@ -248,11 +248,11 @@ impl JsonViewerEngine {
                     match node_result {
                         Ok(node) => {
                             if tx
-                                .send(types::SearchHit {
+                                .send(types::SearchMessage::Hit(types::SearchHit {
                                     node,
                                     match_start: start,
                                     match_end: end,
-                                })
+                                }))
                                 .is_err()
                             {
                                 break;
@@ -779,7 +779,7 @@ mod tests {
             .join(name)
     }
 
-    fn receive_found_keywords(rx: Receiver<types::SearchHit>) -> Vec<types::SearchHit> {
+    fn receive_found_keywords(rx: Receiver<types::SearchMessage>) -> Vec<types::SearchMessage> {
         let mut found_keywords = Vec::new();
         while let Ok(hit) = rx.recv() {
             found_keywords.push(hit);
