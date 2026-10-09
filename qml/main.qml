@@ -25,7 +25,6 @@ GuiHandler {
     id: guiHandler
 }
 
-// Poll the asynchronous Rust search.
 Timer {
     id: searchTimer
     interval: 20
@@ -161,8 +160,6 @@ header: Column {
                            : "transparent")
                     radius: 3
                 }
-
-                // Connect this to a Rust regex-mode method when available.
             }
 
             TextField {
