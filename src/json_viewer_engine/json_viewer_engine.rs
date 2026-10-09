@@ -781,9 +781,9 @@ mod tests {
 
     fn receive_found_keywords(rx: Receiver<types::SearchMessage>) -> Vec<types::SearchMessage> {
         let mut found_keywords = Vec::new();
-        // while let Ok(hit) = rx.recv() {
-        //     found_keywords.push(hit);
-        // }
+        while let Ok(hit) = rx.recv() {
+            found_keywords.push(hit);
+        }
         found_keywords
     }
 

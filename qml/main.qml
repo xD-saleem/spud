@@ -281,11 +281,6 @@ ColumnLayout {
             Connections {
                 target: guiHandler
 
-              function onSearch(hasResult, isFinished) {
-                  console.log("hasResult: ", hasResult)
-                  console.log("isFinished: ", isFinished)
-              }
-
                 function onScrollToRow(row) {
                     jsonListView.currentIndex = row
                     jsonListView.positionViewAtIndex(row, ListView.Center)
