@@ -342,7 +342,7 @@ impl qobject::GuiHandler {
 
         for idx in 0..self.rows.len() {
             let candidate = &self.rows[idx];
-            let node = candidate.node.clone();
+            let node = &candidate.node;
 
             let contains_match = hit.match_start >= node.start && hit.match_end <= node.end;
 
@@ -372,7 +372,7 @@ impl qobject::GuiHandler {
         const MAXIMUM_EXPANSION_STEPS: usize = 256;
 
         for _step in 0..MAXIMUM_EXPANSION_STEPS {
-            let match_row = self.as_mut().find_visible_match_row(hit);
+            let match_row = self.as_mut().find_visible_match_row(&hit);
 
             if let Some(row) = match_row {
                 println!(
