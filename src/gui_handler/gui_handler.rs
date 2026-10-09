@@ -81,59 +81,24 @@ impl GuiHandlerRust {
 
         self.active_search = Some(rx);
     }
-    // pub fn process_search_results(&mut self) -> (bool, bool) {
-    //     let Some(rx) = self.active_search.as_ref() else {
-    //         return (false, false);
-    //     };
-    //
-    //     let mut got_result = false;
-    //     let mut finished = false;
-    //
-    //     loop {
-    //         match rx.try_recv() {
-    //             Ok(types::SearchMessage::Hit(hit)) => {
-    //                 self.found_keywords.push(hit);
-    //                 got_result = true;
-    //             }
-    //
-    //             Ok(types::SearchMessage::Finished) => {
-    //                 finished = true;
-    //                 break;
-    //             }
-    //
-    //             Err(std::sync::mpsc::TryRecvError::Empty) => {
-    //                 break;
-    //             }
-    //
-    //             Err(std::sync::mpsc::TryRecvError::Disconnected) => {
-    //                 finished = true;
-    //                 break;
-    //             }
-    //         }
-    //     }
-    //
-    //     if finished {
-    //         self.active_search = None;
-    //     }
-    //
-    //     (got_result, finished)
-    // }
 
-    pub fn process_search_results(&mut self) -> bool {
+    pub fn process_search_results(&mut self) -> (bool, bool) {
         let Some(rx) = self.active_search.as_ref() else {
-            return false;
+            return (false, false);
         };
 
-        let mut finished = false;
+        let mut got_result = false;
+        let mut is_finished = false;
 
         loop {
             match rx.try_recv() {
                 Ok(types::SearchMessage::Hit(hit)) => {
                     self.found_keywords.push(hit);
+                    got_result = true;
                 }
 
                 Ok(types::SearchMessage::Finished) => {
-                    finished = true;
+                    is_finished = true;
                     break;
                 }
 
@@ -142,19 +107,19 @@ impl GuiHandlerRust {
                 }
 
                 Err(std::sync::mpsc::TryRecvError::Disconnected) => {
-                    finished = true;
+                    is_finished = true;
                     break;
                 }
             }
         }
 
-        if finished {
+        if is_finished {
             self.active_search = None;
-
-            println!("length of found keywords: {}", self.found_keywords.len());
         }
 
-        finished
+        println!("length of found keywords: {}", self.found_keywords.len());
+
+        (got_result, is_finished)
     }
 
     pub fn build_label(&self, node: &types::JsonNode) -> QString {

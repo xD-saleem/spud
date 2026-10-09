@@ -1,5 +1,6 @@
 use cxx_qt::CxxQtType;
 
+use cxx_qt_lib::CaseSensitivity;
 use cxx_qt_lib::QByteArray;
 use cxx_qt_lib::QString;
 use cxx_qt_lib::QVariant;
@@ -7,6 +8,7 @@ use cxx_qt_lib::QVector;
 
 use crate::gui_handler::gui_handler::GuiHandlerRust;
 
+use crate::qobject::qobject::QMap_QString_QVariant;
 use crate::qobject::qobject::{QHash_i32_QByteArray, QModelIndex};
 use crate::types::types;
 use crate::types::types::DEPTH_ROLE;
@@ -18,10 +20,10 @@ use crate::types::types::JsonNode;
 use crate::types::types::ModelRow;
 use crate::types::types::NodeType::Value;
 use crate::types::types::SEARCH_HIT_ROLE;
-use cxx_qt_lib::CaseSensitivity;
 
 #[cxx_qt::bridge]
 mod qobject {
+
     unsafe extern "C++" {
         include!("cxx-qt-lib/qstring.h");
 
@@ -45,6 +47,8 @@ mod qobject {
         include!("cxx-qt-lib/qvector.h");
         type QVector_i32 = cxx_qt_lib::QVector<i32>;
 
+        include!("cxx-qt-lib/qmap.h");
+        type QMap_QString_QVariant = cxx_qt_lib::QMap<cxx_qt_lib::QMapPair_QString_QVariant>;
     }
 
     unsafe extern "RustQt" {
@@ -141,7 +145,7 @@ mod qobject {
         fn search_position_changed(self: Pin<&mut Self>, current: i32, total: i32);
 
         #[qinvokable]
-        fn process_search_results(self: Pin<&mut GuiHandler>) -> bool;
+        fn process_search_results(self: Pin<&mut GuiHandler>) -> QMap_QString_QVariant;
     }
 }
 
@@ -162,8 +166,14 @@ impl qobject::GuiHandler {
         self.as_mut().end_reset_model();
     }
 
-    fn process_search_results(mut self: core::pin::Pin<&mut Self>) -> bool {
-        self.as_mut().rust_mut().process_search_results()
+    fn process_search_results(mut self: core::pin::Pin<&mut Self>) -> QMap_QString_QVariant {
+        let (got_result, is_finished) = self.as_mut().rust_mut().process_search_results();
+        let mut map = QMap_QString_QVariant::default();
+
+        map.insert("got_result".into(), (&got_result).into());
+        map.insert("is_finished".into(), (&is_finished).into());
+
+        map
     }
 
     pub fn data(&self, index: &QModelIndex, role: i32) -> QVariant {

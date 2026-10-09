@@ -31,8 +31,11 @@ Timer {
     running: false
 
     onTriggered: {
-        if (guiHandler.process_search_results()) {
-            stop()
+        var result = guiHandler.process_search_results();
+        console.log("@@ got_result", result.got_result);
+        console.log("@@ is_finished", result.is_finished);
+        if (result.is_finished) {
+          stop();
         }
     }
 }
@@ -136,7 +139,6 @@ header: Column {
                 }
             }
 
-            
 TextField {
     id: searchField
     Layout.fillWidth: true
@@ -275,6 +277,11 @@ ColumnLayout {
 
             Connections {
                 target: guiHandler
+
+              function onSearch(hasResult, isFinished) {
+                  console.log("hasResult: ", hasResult)
+                  console.log("isFinished: ", isFinished)
+              }
 
                 function onScrollToRow(row) {
                     jsonListView.currentIndex = row
