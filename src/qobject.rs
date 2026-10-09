@@ -310,7 +310,7 @@ impl qobject::GuiHandler {
 
         for idx in 0..self.rows.len() {
             let candidate = &self.rows[idx];
-            let node = candidate.node.clone();
+            let node = &candidate.node;
 
             if !candidate.has_children {
                 continue;
