@@ -288,14 +288,13 @@ impl qobject::GuiHandler {
 
         self.as_mut().clear_highlighted_row();
 
-        let hit = self.found_keywords[index].clone();
+        let hit = &self.found_keywords[index];
 
-        println!(
-            "Hit: {:?} {:?} node: {:?} {:?}",
-            hit.match_start, hit.match_end, hit.node.start, hit.node.end
-        );
+        let hit_begin = hit.match_start;
+        let hit_end = hit.match_end;
 
-        self.as_mut().reveal_and_highlight_result(&hit);
+        self.as_mut()
+            .reveal_and_highlight_result(hit_begin, hit_end);
 
         self.as_mut()
             .search_position_changed(index as i32 + 1, found_keywords_size as i32);
@@ -303,7 +302,8 @@ impl qobject::GuiHandler {
 
     fn find_smallest_visible_container(
         self: core::pin::Pin<&Self>,
-        hit: &types::SearchHit,
+        match_begin: usize,
+        match_end: usize,
     ) -> Option<usize> {
         let mut best_row: Option<usize> = None;
         let mut best_range: u64 = u64::MAX;
@@ -316,7 +316,7 @@ impl qobject::GuiHandler {
                 continue;
             }
 
-            let contains_match = hit.match_start >= node.start && hit.match_end <= node.end;
+            let contains_match = match_begin >= node.start && match_end <= node.end;
 
             if !contains_match {
                 continue;
@@ -335,7 +335,8 @@ impl qobject::GuiHandler {
 
     fn find_visible_match_row(
         self: core::pin::Pin<&mut Self>,
-        hit: &types::SearchHit,
+        match_start: usize,
+        match_end: usize,
     ) -> Option<usize> {
         let mut best_row: Option<usize> = None;
         let mut best_range: u64 = u64::MAX;
@@ -344,7 +345,7 @@ impl qobject::GuiHandler {
             let candidate = &self.rows[idx];
             let node = &candidate.node;
 
-            let contains_match = hit.match_start >= node.start && hit.match_end <= node.end;
+            let contains_match = match_start >= node.start && match_end <= node.end;
 
             if !contains_match {
                 continue;
@@ -368,11 +369,15 @@ impl qobject::GuiHandler {
         best_row
     }
 
-    fn reveal_and_highlight_result(mut self: core::pin::Pin<&mut Self>, hit: &types::SearchHit) {
+    fn reveal_and_highlight_result(
+        mut self: core::pin::Pin<&mut Self>,
+        match_begin: usize,
+        match_end: usize,
+    ) {
         const MAXIMUM_EXPANSION_STEPS: usize = 256;
 
         for _step in 0..MAXIMUM_EXPANSION_STEPS {
-            let match_row = self.as_mut().find_visible_match_row(&hit);
+            let match_row = self.as_mut().find_visible_match_row(match_begin, match_end);
 
             if let Some(row) = match_row {
                 println!(
@@ -385,7 +390,10 @@ impl qobject::GuiHandler {
                 return;
             }
 
-            let container_row = match self.as_ref().find_smallest_visible_container(hit) {
+            let container_row = match self
+                .as_ref()
+                .find_smallest_visible_container(match_begin, match_end)
+            {
                 Some(row) => row,
                 None => {
                     println!("No container found for exact match offset");
