@@ -268,8 +268,6 @@ header: Column {
                 verticalAlignment: Text.AlignVCenter
             }
 
-            ToolSeparator {}
-
             ToolButton {
                 text: isDarkMode ? "🌙" : "☀️"
                 implicitWidth: 36
