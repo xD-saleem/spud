@@ -18,6 +18,7 @@ pub struct JsonViewerEngine {
     file_path: Option<String>,
     mmap: Option<Arc<Mmap>>,
     file_size: usize,
+    load_time: Option<u64>,
 }
 
 impl JsonViewerEngine {
@@ -26,6 +27,7 @@ impl JsonViewerEngine {
             file_path: None,
             mmap: None,
             file_size: 0,
+            load_time: None,
         }
     }
 
@@ -65,6 +67,7 @@ impl JsonViewerEngine {
 
         self.file_size = mmap.len();
         let mmap = Arc::new(mmap);
+
         self.mmap = Some(mmap);
         self.file_path = Some(file_path.to_string());
 

@@ -9,6 +9,7 @@ use crate::{
         NodeType::{Array, Object, Value},
     },
 };
+use std::time::Instant;
 
 pub struct GuiHandlerRust {
     pub engine: JsonViewerEngine,
@@ -152,7 +153,9 @@ impl GuiHandlerRust {
             url = file_url.replace("file://", "");
         }
 
+        let start = Instant::now();
         self.engine.load_file(&url)?;
+
         let nodes = self
             .engine
             .discover_roots()
@@ -174,6 +177,10 @@ impl GuiHandlerRust {
                 depth,
             });
         }
+
+        let duration = start.elapsed();
+
+        println!("Function took: {:?}", duration);
 
         println!(
             "File loaded successfully! Size: {} bytes",
