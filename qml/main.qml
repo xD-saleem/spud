@@ -13,7 +13,7 @@ width: 1300
 height: 820
 title: "Spud"
 
-property bool isDarkMode: true
+property bool isDarkMode: false
 color: isDarkMode ? "#1e1e1e" : "#f5f5f5"
 
 property string selectedJson: ""
@@ -342,7 +342,26 @@ ColumnLayout {
                 function onSearchPositionChanged(current, total) {
                     searchPosition.text = current + "/" + total
                 }
-            }
+
+                function onFileLoaded(fileSize, duration) {
+                  console.log("ON FILE LOADED:", fileSize, duration);
+                  fileSizeString = "Size: " + formatFileSize(fileSize);
+                  loadTimeString = "Loaded in " + duration;
+                }
+
+                function formatFileSize(bytes) {
+                  if (bytes < 1024)
+                      return bytes + " B";
+                  if (bytes < 1024 * 1024)
+                      return (bytes / 1024).toFixed(2) + " KB";
+                  if (bytes < 1024 * 1024 * 1024)
+                      return (bytes / (1024 * 1024)).toFixed(2) + " MB";
+                  if (bytes < 1024 * 1024 * 1024 * 1024)
+                      return (bytes / (1024 * 1024 * 1024)).toFixed(2) + " GB";
+
+                  return (bytes / (1024 * 1024 * 1024 * 1024)).toFixed(2) + " TB";
+                }
+              }
 
             ScrollBar.vertical: ScrollBar {
                 policy: ScrollBar.AlwaysOn

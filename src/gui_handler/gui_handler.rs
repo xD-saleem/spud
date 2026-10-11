@@ -1,4 +1,4 @@
-use std::{ops::Add, sync::mpsc::Receiver};
+use std::{ops::Add, sync::mpsc::Receiver, time::Duration};
 
 use cxx_qt_lib::QString;
 
@@ -20,6 +20,7 @@ pub struct GuiHandlerRust {
     pub highlighted_row: Option<usize>,
     pub is_insensitive: bool,
     pub active_search: Option<Receiver<types::SearchMessage>>,
+    pub load_time: Option<Duration>,
 }
 
 impl Default for GuiHandlerRust {
@@ -33,6 +34,7 @@ impl Default for GuiHandlerRust {
             current_search_index: None,
             is_insensitive: false,
             active_search: None,
+            load_time: None,
         }
     }
 }
@@ -147,6 +149,15 @@ impl GuiHandlerRust {
 
         label
     }
+
+    pub fn get_file_size(&mut self) -> usize {
+        self.engine.file_size()
+    }
+
+    pub fn get_file_loaded_duration(&mut self) -> Option<Duration> {
+        self.load_time
+    }
+
     pub fn load_file(&mut self, file_url: String) -> Result<(), String> {
         let mut url = file_url.to_owned();
         if url.contains("file://") {
@@ -180,11 +191,12 @@ impl GuiHandlerRust {
 
         let duration = start.elapsed();
 
-        println!("Function took: {:?}", duration);
+        self.load_time = Some(duration);
 
         println!(
-            "File loaded successfully! Size: {} bytes",
-            self.engine.file_size()
+            "File loaded successfully! Size: {} bytes and loaded in {:.2} ms",
+            self.engine.file_size(),
+            duration.as_secs_f64() * 1000.0
         );
 
         Ok(())
