@@ -42,12 +42,12 @@ Timer {
     }
 }
 
-Component.onCompleted: {
-    console.log("Loading JSON...")
-    guiHandler.load_file(
-        "/home/slim/repos/saleem/rust/spud/src/json_viewer_engine/testdata/veryNested.json"
-    )
-}
+// Component.onCompleted: {
+//     console.log("Loading JSON...")
+//     guiHandler.load_file(
+//         "/home/slim/repos/saleem/rust/spud/src/json_viewer_engine/testdata/veryNested.json"
+//     )
+// }
 
 header: Column {
     width: parent.width
