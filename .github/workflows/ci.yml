@@ -157,7 +157,9 @@ jobs:
 
       # --- 2. COMPILE PRODUCTION RELEASE BINARY ---
       - name: Build Production Release Artifact
-        run: cargo build --release
+        run: | 
+          cargo build --release
+          ls target/release
 
       # --- 3. WINDOWS DEPLOYMENT PACKAGING ---
       - name: Bundle Windows Runtime Dynamic Libraries
@@ -193,7 +195,6 @@ jobs:
 
           # Standardise filename layout via matrix match
           mv Spud-*.AppImage target/release/${{ matrix.artifact_name }}
-          ls target/release
 
       # --- 5. COMPILATION DASHBOARD ARTIFACT UPLOAD ---
       - name: Upload Build Artifacts to CI Dashboard
