@@ -157,7 +157,7 @@ jobs:
 
       # --- 2. COMPILE PRODUCTION RELEASE BINARY ---
       - name: Build Production Release Artifact
-        run: | 
+        run: |
           cargo build --release
           ls target/release
 
@@ -166,8 +166,8 @@ jobs:
         if: matrix.platform == 'windows'
         run: |
           mkdir deploy_dir
-          # Copy binary and explicitly rename target executable from spud-json to spud
-          cp target/release/spud-json.exe deploy_dir/spud.exe
+          # Copy binary and explicitly rename target executable from spud to spud
+          cp target/release/spud.exe deploy_dir/spud.exe
           windeployqt --qmldir qml/ deploy_dir/spud.exe
           powershell Compress-Archive -Path deploy_dir/* -DestinationPath target/release/${{ matrix.artifact_name }}
 
@@ -191,7 +191,7 @@ jobs:
           export QMAKE=$QT_ROOT_DIR/bin/qmake
 
           # Run linuxdeploy, mapping target binary and specifying the new app name
-          ./linuxdeploy-x86_64.AppImage --executable=target/release/spud-json --appdir=deploy_linux --plugin=qt --output=appimage
+          ./linuxdeploy-x86_64.AppImage --executable=target/release/spud --appdir=deploy_linux --plugin=qt --output=appimage
 
           # Standardise filename layout via matrix match
           mv Spud-*.AppImage target/release/${{ matrix.artifact_name }}
