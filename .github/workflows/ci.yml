@@ -177,22 +177,23 @@ jobs:
           wget -q https://github.com
           wget -q https://github.com
           chmod +x linuxdeploy-x86_64.AppImage linuxdeploy-plugin-qt-x86_64.AppImage
-          
+
           # Initialize necessary metadata directories for the AppImage
           mkdir -p deploy_linux/usr/share/applications
           mkdir -p deploy_linux/usr/share/icons/hicolor/512x512/apps
-          
+
           echo -e "[Desktop Entry]\nType=Application\nName=Spud\nExec=spud\nIcon=spud\nCategories=Utility;" > deploy_linux/usr/share/applications/spud.desktop
           touch deploy_linux/usr/share/icons/hicolor/512x512/apps/spud.png
 
           # Point toolchain compilation flags to the action's Qt root location
           export QMAKE=$QT_ROOT_DIR/bin/qmake
-          
+
           # Run linuxdeploy, mapping target binary and specifying the new app name
           ./linuxdeploy-x86_64.AppImage --executable=target/release/spud-json --appdir=deploy_linux --plugin=qt --output=appimage
-          
+
           # Standardise filename layout via matrix match
           mv Spud-*.AppImage target/release/${{ matrix.artifact_name }}
+          ls target/release
 
       # --- 5. COMPILATION DASHBOARD ARTIFACT UPLOAD ---
       - name: Upload Build Artifacts to CI Dashboard
