@@ -175,9 +175,13 @@ jobs:
       - name: Package Linux AppImage
         if: matrix.platform == 'linux'
         run: |
-          # Fetch linuxdeploy workflow tools
-          wget -q https://github.com
-          wget -q https://github.com
+          # Download linuxdeploy and the Qt plugin
+          wget -q --show-progress -O linuxdeploy-x86_64.AppImage \
+          https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
+
+          wget -q --show-progress -O linuxdeploy-plugin-qt-x86_64.AppImage \
+          https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage
+
           chmod +x linuxdeploy-x86_64.AppImage linuxdeploy-plugin-qt-x86_64.AppImage
 
           # Initialize necessary metadata directories for the AppImage
