@@ -177,28 +177,54 @@ jobs:
         run: |
           # Download linuxdeploy and the Qt plugin
           wget -q --show-progress -O linuxdeploy-x86_64.AppImage \
-          https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
+            https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
 
           wget -q --show-progress -O linuxdeploy-plugin-qt-x86_64.AppImage \
-          https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage
+            https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage
 
           chmod +x linuxdeploy-x86_64.AppImage linuxdeploy-plugin-qt-x86_64.AppImage
 
-          # Initialize necessary metadata directories for the AppImage
+          # Initialize AppDir metadata
           mkdir -p deploy_linux/usr/share/applications
           mkdir -p deploy_linux/usr/share/icons/hicolor/512x512/apps
 
-          echo -e "[Desktop Entry]\nType=Application\nName=Spud\nExec=spud\nIcon=spud\nCategories=Utility;" > deploy_linux/usr/share/applications/spud.desktop
-          touch deploy_linux/usr/share/icons/hicolor/512x512/apps/spud.png
+          cp assets/spud.png deploy_linux/usr/share/icons/hicolor/512x512/apps/spud.png
 
-          # Point toolchain compilation flags to the action's Qt root location
-          export QMAKE=$QT_ROOT_DIR/bin/qmake
+          cat > deploy_linux/usr/share/applications/spud.desktop <<'EOF'
+          [Desktop Entry]
+          Type=Application
+          Name=Spud
+          Exec=spud
+          Icon=spud
+          Categories=Utility;
+          EOF
 
-          # Run linuxdeploy, mapping target binary and specifying the new app name
-          ./linuxdeploy-x86_64.AppImage --executable=target/release/spud --appdir=deploy_linux --plugin=qt --output=appimage
+          # Configure Qt
+          export QMAKE="$QT_ROOT_DIR/bin/qmake"
+          export QML_SOURCES_PATHS="$GITHUB_WORKSPACE"
 
-          # Standardise filename layout via matrix match
-          mv Spud-*.AppImage target/release/${{ matrix.artifact_name }}
+          # Check that the Qt QML modules exist in the build environment
+          "$QT_ROOT_DIR/bin/qtpaths" --query QT_INSTALL_QML || true
+          find "$QT_ROOT_DIR" -type d \( \
+            -path '*/qml/QtQuick' -o \
+            -path '*/qml/QtQuick/Controls' -o \
+            -path '*/qml/QtQuick/Dialogs' -o \
+            -path '*/qml/QtQuick/Layouts' \
+          \) 2>/dev/null | head -50
+
+          # Deploy Qt dependencies and QML modules
+          DEBUG=1 ./linuxdeploy-x86_64.AppImage \
+            --executable=target/release/spud \
+            --appdir=deploy_linux \
+            --plugin=qt \
+            --output=appimage
+
+          # Check whether QML modules were bundled
+          find deploy_linux -type f -name qmldir
+
+          # Standardize artifact filename
+          mkdir -p target/release
+          mv Spud-*.AppImage "target/release/${{ matrix.artifact_name }}"
 
       # --- 5. COMPILATION DASHBOARD ARTIFACT UPLOAD ---
       - name: Upload Build Artifacts to CI Dashboard
