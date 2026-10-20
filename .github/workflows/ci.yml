@@ -5,12 +5,15 @@ on:
   push:
     branches:
       - main
+      - ci
+    tags:
+      - 'v*' # Triggers release creation when version tags like v1.0.0 are pushed
 
 env:
   CARGO_TERM_COLOR: always
 
-# ensure that the workflow is only triggered once per PR, subsequent pushes to the PR will cancel
-# and restart the workflow. See https://docs.github.com/en/actions/using-jobs/using-concurrency
+# Ensure that the workflow is only triggered once per PR, subsequent pushes to the PR will cancel
+# and restart the workflow. See https://github.com
 concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
   cancel-in-progress: true
@@ -27,6 +30,11 @@ jobs:
         with:
           components: rustfmt
 
+      - name: Install Linux Build Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libgl1-mesa-dev libxkbcommon-dev
+
       - name: Install Qt
         uses: jurplel/install-qt-action@v4
         with:
@@ -38,6 +46,7 @@ jobs:
         run: cargo fmt -- --check
       - name: Cache Cargo dependencies
         uses: Swatinem/rust-cache@v2
+
   clippy:
     name: clippy
     runs-on: ubuntu-latest
@@ -52,6 +61,11 @@ jobs:
         with:
           components: clippy
 
+      - name: Install Linux Build Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libgl1-mesa-dev libxkbcommon-dev
+
       - name: Install Qt
         uses: jurplel/install-qt-action@v4
         with:
@@ -63,16 +77,19 @@ jobs:
         uses: clechasseur/rs-clippy-check@v5
       - name: Cache Cargo dependencies
         uses: Swatinem/rust-cache@v2
+
   doc:
-    # run docs generation on nightly rather than stable. This enables features like
-    # https://doc.rust-lang.org/beta/unstable-book/language-features/doc-cfg.html which allows an
-    # API be documented as only available in some specific platforms.
     name: doc
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - name: Install Rust nightly
         uses: dtolnay/rust-toolchain@nightly
+
+      - name: Install Linux Build Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libgl1-mesa-dev libxkbcommon-dev
 
       - name: Install Qt
         uses: jurplel/install-qt-action@v4
@@ -85,24 +102,35 @@ jobs:
         run: cargo doc --no-deps --all-features
         env:
           RUSTDOCFLAGS: --cfg docsrs
-  test:
+
+  test-and-package:
     runs-on: ${{ matrix.os }}
-    name: test ${{ matrix.os }}
+    name: test & package (${{ matrix.platform }})
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest]
+        include:
+          - os: ubuntu-22.04 # 22.04 provides glibc backward-compatibility for the AppImage
+            platform: linux
+            artifact_name: Spud-linux.AppImage
+          - os: windows-latest
+            platform: windows
+            artifact_name: Spud-windows.zip
+    permissions:
+      contents: write # Essential permission to write files to GitHub Releases
     steps:
-      # if your project needs OpenSSL, uncomment this to fix Windows builds.
-      # it's commented out by default as the install command takes 5-10m.
-      # - run: echo "VCPKG_ROOT=$env:VCPKG_INSTALLATION_ROOT" | Out-File -FilePath $env:GITHUB_ENV -Append
-      #   if: runner.os == 'Windows'
-      # - run: vcpkg install openssl:x64-windows-static-md
-      #   if: runner.os == 'Windows'
       - uses: actions/checkout@v7
+
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
-      # enable this ci template to run regardless of whether the lockfile is checked in or not
+
+      # Linux requires OpenGL header packages and xkbcommon to link Qt graphical engines
+      - name: Install Linux Build Dependencies
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libgl1-mesa-dev libxkbcommon-dev
+
       - name: Install Qt
         uses: jurplel/install-qt-action@v4
         with:
@@ -110,10 +138,108 @@ jobs:
           cache: true
           modules: 'qt5compat'
 
+      - name: Setup MSVC Compiler Environment
+        if: matrix.platform == 'windows'
+        uses: ilammy/msvc-dev-cmd@v1
+
       - name: cargo generate-lockfile
         if: hashFiles('Cargo.lock') == ''
         run: cargo generate-lockfile
-      - name: cargo test --locked
-        run: cargo test --locked --all-features --all-targets
+
       - name: Cache Cargo dependencies
         uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.os }}
+
+      # --- 1. RUN VALIDATION TESTS ---
+      - name: cargo test --locked
+        run: cargo test --locked --all-features --all-targets
+
+      # --- 2. COMPILE PRODUCTION RELEASE BINARY ---
+      - name: Build Production Release Artifact
+        run: |
+          cargo build --release
+          ls target/release
+
+      # --- 3. WINDOWS DEPLOYMENT PACKAGING ---
+      - name: Bundle Windows Runtime Dynamic Libraries
+        if: matrix.platform == 'windows'
+        run: |
+          mkdir deploy_dir
+          # Copy binary and explicitly rename target executable from spud to spud
+          cp target/release/spud.exe deploy_dir/spud.exe
+          windeployqt --qmldir qml/ deploy_dir/spud.exe
+          powershell Compress-Archive -Path deploy_dir/* -DestinationPath target/release/${{ matrix.artifact_name }}
+
+      # --- 4. LINUX APPIMAGE PACKAGING ---
+      - name: Package Linux AppImage
+        if: matrix.platform == 'linux'
+        run: |
+          # Download linuxdeploy and the Qt plugin
+          wget -q --show-progress -O linuxdeploy-x86_64.AppImage \
+            https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
+
+          wget -q --show-progress -O linuxdeploy-plugin-qt-x86_64.AppImage \
+            https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage
+
+          chmod +x linuxdeploy-x86_64.AppImage linuxdeploy-plugin-qt-x86_64.AppImage
+
+          # Initialize AppDir metadata
+          mkdir -p deploy_linux/usr/share/applications
+          mkdir -p deploy_linux/usr/share/icons/hicolor/512x512/apps
+
+          cp assets/spud.png deploy_linux/usr/share/icons/hicolor/512x512/apps/spud.png
+
+          cat > deploy_linux/usr/share/applications/spud.desktop <<'EOF'
+          [Desktop Entry]
+          Type=Application
+          Name=Spud
+          Exec=spud
+          Icon=spud
+          Categories=Utility;
+          EOF
+
+          # Configure Qt
+          export QMAKE="$QT_ROOT_DIR/bin/qmake"
+          export QML_SOURCES_PATHS="$GITHUB_WORKSPACE"
+
+          # Check that the Qt QML modules exist in the build environment
+          "$QT_ROOT_DIR/bin/qtpaths" --query QT_INSTALL_QML || true
+          find "$QT_ROOT_DIR" -type d \( \
+            -path '*/qml/QtQuick' -o \
+            -path '*/qml/QtQuick/Controls' -o \
+            -path '*/qml/QtQuick/Dialogs' -o \
+            -path '*/qml/QtQuick/Layouts' \
+          \) 2>/dev/null | head -50
+
+          # Deploy Qt dependencies and QML modules
+          DEBUG=1 ./linuxdeploy-x86_64.AppImage \
+            --executable=target/release/spud \
+            --appdir=deploy_linux \
+            --plugin=qt \
+            --output=appimage
+
+          # Check whether QML modules were bundled
+          find deploy_linux -type f -name qmldir
+
+          # Standardize artifact filename
+          mkdir -p target/release
+          mv Spud-*.AppImage "target/release/${{ matrix.artifact_name }}"
+
+      # --- 5. COMPILATION DASHBOARD ARTIFACT UPLOAD ---
+      - name: Upload Build Artifacts to CI Dashboard
+        uses: actions/upload-artifact@v4
+        with:
+          name: spud-${{ matrix.platform }}
+          path: target/release/${{ matrix.artifact_name }}
+          if-no-files-found: error
+
+      # --- 6. AUTOMATED GITHUB RELEASES (Runs only on version tags) ---
+      - name: Publish Package to GitHub Releases
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: target/release/${{ matrix.artifact_name }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
