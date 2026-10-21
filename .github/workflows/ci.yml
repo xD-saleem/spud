@@ -116,6 +116,10 @@ jobs:
           - os: windows-latest
             platform: windows
             artifact_name: Spud-windows.zip
+
+          - os: macos-latest
+            platform: macos
+            artifact_name: Spud-macos.zip
     permissions:
       contents: write # Essential permission to write files to GitHub Releases
     steps:
@@ -226,7 +230,51 @@ jobs:
           mkdir -p target/release
           mv Spud-*.AppImage "target/release/${{ matrix.artifact_name }}"
 
-      # --- 5. COMPILATION DASHBOARD ARTIFACT UPLOAD ---
+      # --- 5. macOS APP BUNDLE PACKAGING ---
+      - name: Package macOS App
+        if: matrix.platform == 'macos'
+        run: |
+          APP="target/release/Spud.app"
+
+          mkdir -p "$APP/Contents/MacOS"
+          mkdir -p "$APP/Contents/Resources"
+
+          cp target/release/spud "$APP/Contents/MacOS/spud"
+
+          cat > "$APP/Contents/Info.plist" <<'EOF'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+            "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+              <key>CFBundleName</key>
+              <string>Spud</string>
+              <key>CFBundleDisplayName</key>
+              <string>Spud</string>
+              <key>CFBundleIdentifier</key>
+              <string>com.spud.app</string>
+              <key>CFBundleExecutable</key>
+              <string>spud</string>
+              <key>CFBundlePackageType</key>
+              <string>APPL</string>
+              <key>CFBundleVersion</key>
+              <string>1.0.0</string>
+              <key>CFBundleShortVersionString</key>
+              <string>1.0.0</string>
+          </dict>
+          </plist>
+          EOF
+
+          # Bundle Qt frameworks, plugins, and QML dependencies.
+          "$QT_ROOT_DIR/bin/macdeployqt" "$APP" \
+            -qmldir=qml
+
+          # Create the downloadable ZIP.
+          cd target/release
+          ditto -c -k --sequesterRsrc --keepParent \
+            Spud.app "${{ matrix.artifact_name }}"
+
+      # --- 6. COMPILATION DASHBOARD ARTIFACT UPLOAD ---
       - name: Upload Build Artifacts to CI Dashboard
         uses: actions/upload-artifact@v4
         with:
@@ -234,7 +282,7 @@ jobs:
           path: target/release/${{ matrix.artifact_name }}
           if-no-files-found: error
 
-      # --- 6. AUTOMATED GITHUB RELEASES (Runs only on version tags) ---
+      # --- 7. AUTOMATED GITHUB RELEASES (Runs only on version tags) ---
       - name: Publish Package to GitHub Releases
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
