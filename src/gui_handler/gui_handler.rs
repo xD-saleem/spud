@@ -1,6 +1,7 @@
-use std::{ops::Add, sync::mpsc::Receiver, time::Duration};
+use std::{ops::Add, path::PathBuf, sync::mpsc::Receiver, time::Duration};
 
 use cxx_qt_lib::QString;
+use url::Url;
 
 use crate::{
     json_viewer_engine::JsonViewerEngine,
@@ -159,13 +160,18 @@ impl GuiHandlerRust {
     }
 
     pub fn load_file(&mut self, file_url: String) -> Result<(), String> {
-        let mut url = file_url.to_owned();
-        if url.contains("file://") {
-            url = file_url.replace("file://", "");
-        }
-
         let start = Instant::now();
-        self.engine.load_file(&url)?;
+
+        let path_buf = Url::parse(&file_url)
+            .ok()
+            .and_then(|u| u.to_file_path().ok())
+            .unwrap_or_else(|| PathBuf::from(&file_url));
+
+        let clean_path_str = path_buf.to_str().ok_or("Invalid Unicode in file path")?;
+
+        println!("Loading clean file path: {}", clean_path_str);
+
+        self.engine.load_file(clean_path_str)?;
 
         let nodes = self
             .engine
