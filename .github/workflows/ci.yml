@@ -201,7 +201,7 @@ jobs:
 
       - name: Run Apple Silicon Tests
         if: matrix.platform == 'macos'
-        run: cargo test --locked --all-features --all-targets --target aarch64-apple-darwin
+        run: cargo test --locked --all-features --all-targets
         env:
           QMAKE: ${{ env.QT_ROOT_DIR }}/bin/qmake
 
