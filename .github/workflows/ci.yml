@@ -145,13 +145,13 @@ jobs:
           sudo apt-get install -y build-essential libgl1-mesa-dev libxkbcommon-dev
 
       # Install Qt
-      - name: Install Qt
+    - name: Install Qt
         uses: jurplel/install-qt-action@v4
         with:
           version: '6.8.0'
           cache: true
           modules: 'qt5compat'
-          arch: clang_64
+          arch: ${{ matrix.platform == 'windows' && 'win64_msvc2022_64' || matrix.platform == 'macos' && 'clang_64' || 'gcc_64' }}
 
       # Configure CXX-Qt to use the installed Qt
       - name: Configure Qt Environment
