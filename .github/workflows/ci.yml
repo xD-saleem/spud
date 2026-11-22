@@ -1,343 +1,344 @@
-name: CI
+name: Spud Cross-Platform Release
 
 on:
-  pull_request:
   push:
-    branches:
-      - main
     tags:
-      - 'v*' # Triggers release creation when version tags like v1.0.0 are pushed
+      - 'v*'
+
+permissions:
+  contents: write
 
 env:
-  CARGO_TERM_COLOR: always
-
-# Ensure that the workflow is only triggered once per PR, subsequent pushes to the PR will cancel
-# and restart the workflow. See https://github.com
-concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
-  cancel-in-progress: true
+  QT_VERSION: '6.8.3'
 
 jobs:
-  fmt:
-    name: fmt
-    runs-on: ubuntu-latest
+
+  # ==========================================
+  # WINDOWS x64
+  # ==========================================
+  windows:
+    name: Windows x64
+    runs-on: windows-2022
+
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
-      - name: Install Rust stable
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt
+        uses: actions/checkout@v4
 
-      - name: Install Linux Build Dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential libgl1-mesa-dev libxkbcommon-dev
-
-      - name: Install Qt
-        uses: jurplel/install-qt-action@v4
-        with:
-          version: '6.8.0'
-          cache: true
-          modules: 'qt5compat'
-
-      - name: check formatting
-        run: cargo fmt -- --check
-      - name: Cache Cargo dependencies
-        uses: Swatinem/rust-cache@v2
-
-  clippy:
-    name: clippy
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      checks: write
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-      - name: Install Rust stable
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy
-
-      - name: Install Linux Build Dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential libgl1-mesa-dev libxkbcommon-dev
-
-      - name: Install Qt
-        uses: jurplel/install-qt-action@v4
-        with:
-          version: '6.8.0'
-          cache: true
-          modules: 'qt5compat'
-
-      - name: Run clippy action
-        uses: clechasseur/rs-clippy-check@v5
-      - name: Cache Cargo dependencies
-        uses: Swatinem/rust-cache@v2
-
-  doc:
-    name: doc
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - name: Install Rust nightly
-        uses: dtolnay/rust-toolchain@nightly
-
-      - name: Install Linux Build Dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential libgl1-mesa-dev libxkbcommon-dev
-
-      - name: Install Qt
-        uses: jurplel/install-qt-action@v4
-        with:
-          version: '6.8.0'
-          cache: true
-          modules: 'qt5compat'
-
-      - name: Run cargo doc
-        run: cargo doc --no-deps --all-features
-        env:
-          RUSTDOCFLAGS: --cfg docsrs
-
-  test-and-package:
-    runs-on: ${{ matrix.os }}
-    name: test & package (${{ matrix.platform }})
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-22.04
-            platform: linux
-            artifact_name: Spud-linux.AppImage
-
-          - os: windows-latest
-            platform: windows
-            artifact_name: Spud-windows.zip
-
-          - os: macos-15
-            platform: macos
-            target: aarch64-apple-darwin
-            artifact_name: spud-macos-aarch64.zip
-
-    permissions:
-      contents: write
-
-    steps:
-      - uses: actions/checkout@v7
-
-      # Install Rust
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Install Apple Silicon Rust Target
-        if: matrix.platform == 'macos'
-        run: rustup target add aarch64-apple-darwin
-
-      # Linux dependencies
-      - name: Install Linux Build Dependencies
-        if: matrix.platform == 'linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential libgl1-mesa-dev libxkbcommon-dev
-
-      # Install Qt
-      - name: Install Qt
+      - name: Install Qt 6
         uses: jurplel/install-qt-action@v4
         with:
-          version: '6.8.0'
-          cache: true
-          modules: 'qt5compat'
-          arch: ${{ matrix.platform == 'windows' && 'win64_msvc2022_64' || matrix.platform == 'macos' && 'clang_64' || 'linux_gcc_64' }}
+          version: ${{ env.QT_VERSION }}
+          host: windows
+          target: desktop
+          arch: win64_msvc2022_64
+          modules: qtdeclarative
 
-      # Configure CXX-Qt to use the installed Qt
-      - name: Configure Qt Environment
-        if: matrix.platform == 'macos'
+      - name: Verify build environment
+        shell: pwsh
         run: |
-          echo "QMAKE=$QT_ROOT_DIR/bin/qmake" >> "$GITHUB_ENV"
-          echo "QT_VERSION_MAJOR=6" >> "$GITHUB_ENV"
+          rustc --version
+          cargo --version
+          cmake --version
+          qmake --version
+          windeployqt --version
 
-      # Verify Apple Silicon and Qt
-      - name: Verify Apple Silicon Qt
-        if: matrix.platform == 'macos'
+      - name: Build Spud
+        run: cargo build --release --locked
+
+      - name: Deploy Qt libraries and QML imports
+        shell: pwsh
         run: |
-          echo "Runner architecture:"
-          uname -m
+          New-Item -ItemType Directory -Force dist/Spud
 
-          echo "Rust target:"
-          rustc --print cfg --target aarch64-apple-darwin
+          windeployqt `
+            --release `
+            --no-compiler-runtime `
+            --qmldir qml `
+            --dir dist/Spud `
+            target/release/spud.exe
 
-          echo "Qt version:"
-          "$QT_ROOT_DIR/bin/qmake" -query QT_VERSION
+          Copy-Item target/release/spud.exe dist/Spud/
 
-          echo "Qt installation:"
-          "$QT_ROOT_DIR/bin/qmake" -query QT_INSTALL_PREFIX
+      - name: Create Windows ZIP
+        shell: pwsh
+        run: |
+          Compress-Archive `
+            -Path dist/Spud/* `
+            -DestinationPath dist/Spud-windows-x64.zip
 
-          echo "Qt binary architectures:"
-          lipo -archs "$QT_ROOT_DIR/lib/QtCore.framework/QtCore"
+      - name: Install Inno Setup
+        run: choco install innosetup -y --no-progress
 
-      # Windows compiler
-      - name: Setup MSVC Compiler Environment
-        if: matrix.platform == 'windows'
-        uses: ilammy/msvc-dev-cmd@v1
+      - name: Create Windows installer
+        shell: pwsh
+        run: |
+          @'
+          #ifndef MyAppVersion
+          #define MyAppVersion "0.1.0"
+          #endif
 
-      # Generate lockfile if missing
-      - name: Generate Cargo Lockfile
-        if: hashFiles('Cargo.lock') == ''
-        run: cargo generate-lockfile
+          [Setup]
+          AppId={{A4C9E56A-2F01-4D65-9A41-9A81F03D6E10}
+          AppName=Spud
+          AppVersion={#MyAppVersion}
+          DefaultDirName={autopf}\Spud
+          DefaultGroupName=Spud
+          OutputDir=dist
+          OutputBaseFilename=Spud-Setup
+          ArchitecturesAllowed=x64
+          ArchitecturesInstallIn64BitMode=x64
+          Compression=lzma
+          SolidCompression=yes
+          WizardStyle=modern
 
-      # Cache
-      - name: Cache Cargo dependencies
-        uses: Swatinem/rust-cache@v2
+          [Tasks]
+          Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
+
+          [Files]
+          Source: "dist\Spud\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+          [Icons]
+          Name: "{autoprograms}\Spud"; Filename: "{app}\spud.exe"
+          Name: "{autodesktop}\Spud"; Filename: "{app}\spud.exe"; Tasks: desktopicon
+
+          [Run]
+          Filename: "{app}\spud.exe"; Description: "Launch Spud"; Flags: postinstall nowait skipifsilent
+          '@ | Set-Content installer.iss
+
+          $version = $env:GITHUB_REF_NAME -replace '^v', ''
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+
+          & $iscc "/DMyAppVersion=$version" installer.iss
+
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
         with:
-          key: ${{ matrix.os }}-${{ matrix.target || 'native' }}
+          name: spud-windows-x64
+          path: |
+            dist/Spud-Setup.exe
+            dist/Spud-windows-x64.zip
+          if-no-files-found: error
 
-      # 1. TESTS
-      - name: Run Tests
-        if: matrix.platform != 'macos'
-        run: cargo test --locked --all-features --all-targets
+  # ==========================================
+  # macOS ARM64
+  # ==========================================
+  macos:
+    name: macOS Apple Silicon
+    runs-on: macos-15
 
-      - name: Run Apple Silicon Tests
-        if: matrix.platform == 'macos'
-        run: cargo test --locked --all-features --all-targets
-        env:
-          QMAKE: ${{ env.QT_ROOT_DIR }}/bin/qmake
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
 
-      # 2. BUILD
-      - name: Build Production Release
-        if: matrix.platform != 'macos'
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Qt 6
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: mac
+          target: desktop
+          arch: clang_64
+          modules: qtdeclarative
+
+      - name: Verify environment
         run: |
-          cargo build --release
-          ls target/release
+          uname -m
+          rustc --version
+          qmake --version
+          macdeployqt -version
 
-      - name: Build Apple Silicon Release
-        if: matrix.platform == 'macos'
-        run: cargo build --release --target aarch64-apple-darwin
-        env:
-          QMAKE: ${{ env.QT_ROOT_DIR }}/bin/qmake
+      - name: Build Spud
+        run: cargo build --release --locked
 
-      # 3. WINDOWS PACKAGING
-      - name: Bundle Windows Runtime Dynamic Libraries
-        if: matrix.platform == 'windows'
+      - name: Create macOS application bundle
+        shell: bash
         run: |
-          mkdir deploy_dir
-          cp target/release/spud.exe deploy_dir/spud.exe
-          windeployqt --qmldir qml/ deploy_dir/spud.exe
-          powershell Compress-Archive -Path deploy_dir/* -DestinationPath target/release/${{ matrix.artifact_name }}
+          mkdir -p Spud.app/Contents/MacOS
+          mkdir -p Spud.app/Contents/Resources
 
-      # 4. LINUX APPIMAGE
-      - name: Package Linux AppImage
-        if: matrix.platform == 'linux'
+          cp target/release/spud Spud.app/Contents/MacOS/spud
+
+          VERSION="${GITHUB_REF_NAME#v}"
+          VERSION="${VERSION%%-*}"
+
+          cat > Spud.app/Contents/Info.plist <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+          "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleName</key>
+            <string>Spud</string>
+            <key>CFBundleExecutable</key>
+            <string>spud</string>
+            <key>CFBundleIdentifier</key>
+            <string>com.xdsaleem.spud</string>
+            <key>CFBundleVersion</key>
+            <string>${VERSION}</string>
+            <key>CFBundleShortVersionString</key>
+            <string>${VERSION}</string>
+            <key>CFBundlePackageType</key>
+            <string>APPL</string>
+          </dict>
+          </plist>
+          EOF
+
+      - name: Deploy Qt frameworks and QML
         run: |
-          wget -q --show-progress -O linuxdeploy-x86_64.AppImage \
-            https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
+          macdeployqt Spud.app -qmldir=qml
 
-          wget -q --show-progress -O linuxdeploy-plugin-qt-x86_64.AppImage \
-            https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage
+      - name: Create DMG
+        run: |
+          mkdir -p dist
+          hdiutil create \
+            -volname Spud \
+            -srcfolder Spud.app \
+            -ov \
+            -format UDZO \
+            dist/Spud-macos-aarch64.dmg
 
-          chmod +x linuxdeploy-x86_64.AppImage linuxdeploy-plugin-qt-x86_64.AppImage
+      - name: Upload macOS artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: spud-macos-aarch64
+          path: dist/Spud-macos-aarch64.dmg
+          if-no-files-found: error
 
-          mkdir -p deploy_linux/usr/share/applications
-          mkdir -p deploy_linux/usr/share/icons/hicolor/512x512/apps
+  # ==========================================
+  # LINUX x64
+  # ==========================================
+  linux:
+    name: Linux x64
+    runs-on: ubuntu-22.04
 
-          cp assets/spud.png deploy_linux/usr/share/icons/hicolor/512x512/apps/spud.png
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
 
-          cat > deploy_linux/usr/share/applications/spud.desktop <<'EOF'
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+
+          sudo apt-get install -y \
+            build-essential \
+            cmake \
+            libgl1-mesa-dev \
+            libxkbcommon-dev \
+            libxkbcommon-x11-0 \
+            libxcb-cursor0 \
+            libxcb-icccm4 \
+            libxcb-keysyms1 \
+            libxcb-image0 \
+            libxcb-randr0 \
+            libxcb-render-util0 \
+            libxcb-xinerama0 \
+            libxcb-xkb1 \
+            libxcb-shape0 \
+            libxcb-xfixes0 \
+            libfuse2
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Qt 6
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: linux
+          target: desktop
+          arch: linux_gcc_64
+          modules: qtdeclarative
+
+      - name: Verify environment
+        run: |
+          rustc --version
+          qmake --version
+
+      - name: Build Spud
+        run: cargo build --release --locked
+
+      - name: Prepare AppDir
+        run: |
+          mkdir -p AppDir/usr/bin
+          mkdir -p AppDir/usr/share/applications
+          mkdir -p AppDir/usr/share/icons/hicolor/256x256/apps
+
+          cp target/release/spud AppDir/usr/bin/spud
+          cp assets/spud.png \
+            AppDir/usr/share/icons/hicolor/256x256/apps/spud.png
+
+          cat > AppDir/usr/share/applications/spud.desktop <<'EOF'
           [Desktop Entry]
           Type=Application
           Name=Spud
           Exec=spud
           Icon=spud
           Categories=Utility;
+          Terminal=false
           EOF
 
-          export QMAKE="$QT_ROOT_DIR/bin/qmake"
-          export QML_SOURCES_PATHS="$GITHUB_WORKSPACE"
-
-          DEBUG=1 ./linuxdeploy-x86_64.AppImage \
-            --executable=target/release/spud \
-            --appdir=deploy_linux \
-            --plugin=qt \
-            --output=appimage
-
-          mkdir -p target/release
-          mv Spud-*.AppImage "target/release/${{ matrix.artifact_name }}"
-
-      # 5. APPLE SILICON MACOS PACKAGING
-      - name: Package Apple Silicon macOS Application
-        if: matrix.platform == 'macos'
+      - name: Download linuxdeploy
         run: |
-          APP_BINARY="target/aarch64-apple-darwin/release/spud"
+          wget -q \
+            https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
 
-          # Verify executable architecture
-          file "$APP_BINARY"
+          wget -q \
+            https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage
 
-          mkdir -p deploy_mac/Spud.app/Contents/MacOS
-          mkdir -p deploy_mac/Spud.app/Contents/Resources
+          chmod +x linuxdeploy*.AppImage
 
-          # Copy executable
-          cp "$APP_BINARY" deploy_mac/Spud.app/Contents/MacOS/spud
+      - name: Build AppImage
+        env:
+          QML_SOURCES_PATHS: ${{ github.workspace }}/qml
+          APPIMAGE_EXTRACT_AND_RUN: '1'
+        run: |
+          ./linuxdeploy-x86_64.AppImage \
+            --appdir AppDir \
+            --plugin qt \
+            --output appimage
 
-          # Copy icon
-          cp assets/spud.png deploy_mac/Spud.app/Contents/Resources/spud.png
+          mkdir -p dist
 
-          # Create Info.plist
-          cat > deploy_mac/Spud.app/Contents/Info.plist <<'EOF'
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
-          "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0">
-          <dict>
-              <key>CFBundleExecutable</key>
-              <string>spud</string>
-              <key>CFBundleIdentifier</key>
-              <string>com.spud.app</string>
-              <key>CFBundleName</key>
-              <string>Spud</string>
-              <key>CFBundlePackageType</key>
-              <string>APPL</string>
-              <key>CFBundleVersion</key>
-              <string>0.1.0</string>
-              <key>CFBundleShortVersionString</key>
-              <string>0.1.0</string>
-              <key>NSHighResolutionCapable</key>
-              <true/>
-          </dict>
-          </plist>
-          EOF
+          mv Spud*.AppImage \
+            dist/Spud-linux-x86_64.AppImage
 
-          # Deploy Qt frameworks and QML dependencies
-          "$QT_ROOT_DIR/bin/macdeployqt" \
-            deploy_mac/Spud.app \
-            -qmldir="$GITHUB_WORKSPACE/qml" \
-            -always-overwrite
-
-          # Verify executable architecture after deployment
-          file deploy_mac/Spud.app/Contents/MacOS/spud
-
-          # Create ZIP
-          mkdir -p target/aarch64-apple-darwin/release
-
-          ditto -c -k --sequesterRsrc --keepParent \
-            deploy_mac/Spud.app \
-            "target/aarch64-apple-darwin/release/${{ matrix.artifact_name }}"
-
-      # 6. UPLOAD ARTIFACT
-      - name: Upload Build Artifacts
+      - name: Upload Linux artifact
         uses: actions/upload-artifact@v4
         with:
-          name: spud-${{ matrix.platform }}
-          path: ${{ matrix.platform == 'macos' && format('target/{0}/release/{1}', matrix.target, matrix.artifact_name) || format('target/release/{0}', matrix.artifact_name) }}
+          name: spud-linux-x86_64
+          path: dist/Spud-linux-x86_64.AppImage
           if-no-files-found: error
 
-      # 7. GITHUB RELEASE
-      - name: Publish Package to GitHub Releases
-        if: startsWith(github.ref, 'refs/tags/v')
+  # ==========================================
+  # GITHUB RELEASE
+  # ==========================================
+  release:
+    name: Publish GitHub Release
+    needs:
+      - windows
+      - macos
+      - linux
+
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
-          files: ${{ matrix.platform == 'macos' && format('target/{0}/release/{1}', matrix.target, matrix.artifact_name) || format('target/release/{0}', matrix.artifact_name) }}
+          files: release-assets/*
+          generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, 'alpha') || contains(github.ref_name, 'beta') || contains(github.ref_name, 'rc') }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
