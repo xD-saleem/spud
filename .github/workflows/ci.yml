@@ -5,7 +5,6 @@ on:
   push:
     branches:
       - main
-      - add-build-for-mac-ci
     tags:
       - 'v*' # Triggers release creation when version tags like v1.0.0 are pushed
 
