@@ -5,7 +5,7 @@ on:
   push:
     branches:
       - main
-      - ci
+      - add-build-for-mac-ci
     tags:
       - 'v*' # Triggers release creation when version tags like v1.0.0 are pushed
 
@@ -116,6 +116,11 @@ jobs:
           - os: windows-latest
             platform: windows
             artifact_name: Spud-windows.zip
+
+          - platform: macos
+            os: macos-latest
+            artifact_name: spud-macos.zip
+
     permissions:
       contents: write # Essential permission to write files to GitHub Releases
     steps:
@@ -226,7 +231,64 @@ jobs:
           mkdir -p target/release
           mv Spud-*.AppImage "target/release/${{ matrix.artifact_name }}"
 
-      # --- 5. COMPILATION DASHBOARD ARTIFACT UPLOAD ---
+      # --- 5. macOS DEPLOYMENT PACKAGING ---
+      - name: Package macOS Application
+        if: matrix.platform == 'macos'
+        run: |
+          # Create deployment directory
+          mkdir -p deploy_mac
+
+          # Copy production binary
+          cp target/release/spud deploy_mac/spud
+
+          # Create macOS application bundle
+          mkdir -p deploy_mac/Spud.app/Contents/MacOS
+          mkdir -p deploy_mac/Spud.app/Contents/Resources
+
+          cp target/release/spud deploy_mac/Spud.app/Contents/MacOS/spud
+          cp assets/spud.png deploy_mac/Spud.app/Contents/Resources/spud.png
+
+          # Create Info.plist
+          cat > deploy_mac/Spud.app/Contents/Info.plist <<'EOF'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+          "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+              <key>CFBundleExecutable</key>
+              <string>spud</string>
+              <key>CFBundleIdentifier</key>
+              <string>com.spud.app</string>
+              <key>CFBundleName</key>
+              <string>Spud</string>
+              <key>CFBundlePackageType</key>
+              <string>APPL</string>
+              <key>CFBundleVersion</key>
+              <string>1.0.0</string>
+              <key>CFBundleShortVersionString</key>
+              <string>1.0.0</string>
+              <key>CFBundleIconFile</key>
+              <string>spud</string>
+              <key>NSHighResolutionCapable</key>
+              <true/>
+          </dict>
+          </plist>
+          EOF
+
+          # Deploy Qt dependencies
+          export QMAKE="$QT_ROOT_DIR/bin/qmake"
+          export QML_SOURCES_PATHS="$GITHUB_WORKSPACE"
+
+          "$QT_ROOT_DIR/bin/macdeployqt" deploy_mac/Spud.app \
+            -qmldir="$GITHUB_WORKSPACE/qml" \
+            -always-overwrite
+
+          # Package application
+          cd deploy_mac
+          ditto -c -k --sequesterRsrc --keepParent \
+            Spud.app "../target/release/${{ matrix.artifact_name }}"
+
+      # --- 6. COMPILATION DASHBOARD ARTIFACT UPLOAD ---
       - name: Upload Build Artifacts to CI Dashboard
         uses: actions/upload-artifact@v4
         with:
