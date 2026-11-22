@@ -110,77 +110,128 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-22.04 # 22.04 provides glibc backward-compatibility for the AppImage
+          - os: ubuntu-22.04
             platform: linux
             artifact_name: Spud-linux.AppImage
+
           - os: windows-latest
             platform: windows
             artifact_name: Spud-windows.zip
 
-          - platform: macos
-            os: macos-latest
-            artifact_name: spud-macos.zip
+          - os: macos-15
+            platform: macos
+            target: aarch64-apple-darwin
+            artifact_name: spud-macos-aarch64.zip
 
     permissions:
-      contents: write # Essential permission to write files to GitHub Releases
+      contents: write
+
     steps:
       - uses: actions/checkout@v7
 
+      # Install Rust
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
 
-      # Linux requires OpenGL header packages and xkbcommon to link Qt graphical engines
+      - name: Install Apple Silicon Rust Target
+        if: matrix.platform == 'macos'
+        run: rustup target add aarch64-apple-darwin
+
+      # Linux dependencies
       - name: Install Linux Build Dependencies
         if: matrix.platform == 'linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential libgl1-mesa-dev libxkbcommon-dev
 
+      # Install Qt
       - name: Install Qt
         uses: jurplel/install-qt-action@v4
         with:
           version: '6.8.0'
           cache: true
           modules: 'qt5compat'
+          arch: clang_64
 
+      # Configure CXX-Qt to use the installed Qt
+      - name: Configure Qt Environment
+        if: matrix.platform == 'macos'
+        run: |
+          echo "QMAKE=$QT_ROOT_DIR/bin/qmake" >> "$GITHUB_ENV"
+          echo "QT_VERSION_MAJOR=6" >> "$GITHUB_ENV"
+
+      # Verify Apple Silicon and Qt
+      - name: Verify Apple Silicon Qt
+        if: matrix.platform == 'macos'
+        run: |
+          echo "Runner architecture:"
+          uname -m
+
+          echo "Rust target:"
+          rustc --print cfg --target aarch64-apple-darwin
+
+          echo "Qt version:"
+          "$QT_ROOT_DIR/bin/qmake" -query QT_VERSION
+
+          echo "Qt installation:"
+          "$QT_ROOT_DIR/bin/qmake" -query QT_INSTALL_PREFIX
+
+          echo "Qt binary architectures:"
+          lipo -archs "$QT_ROOT_DIR/lib/QtCore.framework/QtCore"
+
+      # Windows compiler
       - name: Setup MSVC Compiler Environment
         if: matrix.platform == 'windows'
         uses: ilammy/msvc-dev-cmd@v1
 
-      - name: cargo generate-lockfile
+      # Generate lockfile if missing
+      - name: Generate Cargo Lockfile
         if: hashFiles('Cargo.lock') == ''
         run: cargo generate-lockfile
 
+      # Cache
       - name: Cache Cargo dependencies
         uses: Swatinem/rust-cache@v2
         with:
-          key: ${{ matrix.os }}
+          key: ${{ matrix.os }}-${{ matrix.target || 'native' }}
 
-      # --- 1. RUN VALIDATION TESTS ---
-      - name: cargo test --locked
+      # 1. TESTS
+      - name: Run Tests
+        if: matrix.platform != 'macos'
         run: cargo test --locked --all-features --all-targets
 
-      # --- 2. COMPILE PRODUCTION RELEASE BINARY ---
-      - name: Build Production Release Artifact
+      - name: Run Apple Silicon Tests
+        if: matrix.platform == 'macos'
+        run: cargo test --locked --all-features --all-targets --target aarch64-apple-darwin
+        env:
+          QMAKE: ${{ env.QT_ROOT_DIR }}/bin/qmake
+
+      # 2. BUILD
+      - name: Build Production Release
+        if: matrix.platform != 'macos'
         run: |
           cargo build --release
           ls target/release
 
-      # --- 3. WINDOWS DEPLOYMENT PACKAGING ---
+      - name: Build Apple Silicon Release
+        if: matrix.platform == 'macos'
+        run: cargo build --release --target aarch64-apple-darwin
+        env:
+          QMAKE: ${{ env.QT_ROOT_DIR }}/bin/qmake
+
+      # 3. WINDOWS PACKAGING
       - name: Bundle Windows Runtime Dynamic Libraries
         if: matrix.platform == 'windows'
         run: |
           mkdir deploy_dir
-          # Copy binary and explicitly rename target executable from spud to spud
           cp target/release/spud.exe deploy_dir/spud.exe
           windeployqt --qmldir qml/ deploy_dir/spud.exe
           powershell Compress-Archive -Path deploy_dir/* -DestinationPath target/release/${{ matrix.artifact_name }}
 
-      # --- 4. LINUX APPIMAGE PACKAGING ---
+      # 4. LINUX APPIMAGE
       - name: Package Linux AppImage
         if: matrix.platform == 'linux'
         run: |
-          # Download linuxdeploy and the Qt plugin
           wget -q --show-progress -O linuxdeploy-x86_64.AppImage \
             https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
 
@@ -189,7 +240,6 @@ jobs:
 
           chmod +x linuxdeploy-x86_64.AppImage linuxdeploy-plugin-qt-x86_64.AppImage
 
-          # Initialize AppDir metadata
           mkdir -p deploy_linux/usr/share/applications
           mkdir -p deploy_linux/usr/share/icons/hicolor/512x512/apps
 
@@ -204,48 +254,34 @@ jobs:
           Categories=Utility;
           EOF
 
-          # Configure Qt
           export QMAKE="$QT_ROOT_DIR/bin/qmake"
           export QML_SOURCES_PATHS="$GITHUB_WORKSPACE"
 
-          # Check that the Qt QML modules exist in the build environment
-          "$QT_ROOT_DIR/bin/qtpaths" --query QT_INSTALL_QML || true
-          find "$QT_ROOT_DIR" -type d \( \
-            -path '*/qml/QtQuick' -o \
-            -path '*/qml/QtQuick/Controls' -o \
-            -path '*/qml/QtQuick/Dialogs' -o \
-            -path '*/qml/QtQuick/Layouts' \
-          \) 2>/dev/null | head -50
-
-          # Deploy Qt dependencies and QML modules
           DEBUG=1 ./linuxdeploy-x86_64.AppImage \
             --executable=target/release/spud \
             --appdir=deploy_linux \
             --plugin=qt \
             --output=appimage
 
-          # Check whether QML modules were bundled
-          find deploy_linux -type f -name qmldir
-
-          # Standardize artifact filename
           mkdir -p target/release
           mv Spud-*.AppImage "target/release/${{ matrix.artifact_name }}"
 
-      # --- 5. macOS DEPLOYMENT PACKAGING ---
-      - name: Package macOS Application
+      # 5. APPLE SILICON MACOS PACKAGING
+      - name: Package Apple Silicon macOS Application
         if: matrix.platform == 'macos'
         run: |
-          # Create deployment directory
-          mkdir -p deploy_mac
+          APP_BINARY="target/aarch64-apple-darwin/release/spud"
 
-          # Copy production binary
-          cp target/release/spud deploy_mac/spud
+          # Verify executable architecture
+          file "$APP_BINARY"
 
-          # Create macOS application bundle
           mkdir -p deploy_mac/Spud.app/Contents/MacOS
           mkdir -p deploy_mac/Spud.app/Contents/Resources
 
-          cp target/release/spud deploy_mac/Spud.app/Contents/MacOS/spud
+          # Copy executable
+          cp "$APP_BINARY" deploy_mac/Spud.app/Contents/MacOS/spud
+
+          # Copy icon
           cp assets/spud.png deploy_mac/Spud.app/Contents/Resources/spud.png
 
           # Create Info.plist
@@ -264,44 +300,45 @@ jobs:
               <key>CFBundlePackageType</key>
               <string>APPL</string>
               <key>CFBundleVersion</key>
-              <string>1.0.0</string>
+              <string>0.1.0</string>
               <key>CFBundleShortVersionString</key>
-              <string>1.0.0</string>
-              <key>CFBundleIconFile</key>
-              <string>spud</string>
+              <string>0.1.0</string>
               <key>NSHighResolutionCapable</key>
               <true/>
           </dict>
           </plist>
           EOF
 
-          # Deploy Qt dependencies
-          export QMAKE="$QT_ROOT_DIR/bin/qmake"
-          export QML_SOURCES_PATHS="$GITHUB_WORKSPACE"
-
-          "$QT_ROOT_DIR/bin/macdeployqt" deploy_mac/Spud.app \
+          # Deploy Qt frameworks and QML dependencies
+          "$QT_ROOT_DIR/bin/macdeployqt" \
+            deploy_mac/Spud.app \
             -qmldir="$GITHUB_WORKSPACE/qml" \
             -always-overwrite
 
-          # Package application
-          cd deploy_mac
-          ditto -c -k --sequesterRsrc --keepParent \
-            Spud.app "../target/release/${{ matrix.artifact_name }}"
+          # Verify executable architecture after deployment
+          file deploy_mac/Spud.app/Contents/MacOS/spud
 
-      # --- 6. COMPILATION DASHBOARD ARTIFACT UPLOAD ---
-      - name: Upload Build Artifacts to CI Dashboard
+          # Create ZIP
+          mkdir -p target/aarch64-apple-darwin/release
+
+          ditto -c -k --sequesterRsrc --keepParent \
+            deploy_mac/Spud.app \
+            "target/aarch64-apple-darwin/release/${{ matrix.artifact_name }}"
+
+      # 6. UPLOAD ARTIFACT
+      - name: Upload Build Artifacts
         uses: actions/upload-artifact@v4
         with:
           name: spud-${{ matrix.platform }}
-          path: target/release/${{ matrix.artifact_name }}
+          path: ${{ matrix.platform == 'macos' && format('target/{0}/release/{1}', matrix.target, matrix.artifact_name) || format('target/release/{0}', matrix.artifact_name) }}
           if-no-files-found: error
 
-      # --- 6. AUTOMATED GITHUB RELEASES (Runs only on version tags) ---
+      # 7. GITHUB RELEASE
       - name: Publish Package to GitHub Releases
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: target/release/${{ matrix.artifact_name }}
+          files: ${{ matrix.platform == 'macos' && format('target/{0}/release/{1}', matrix.target, matrix.artifact_name) || format('target/release/{0}', matrix.artifact_name) }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
