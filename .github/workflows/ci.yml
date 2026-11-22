@@ -151,7 +151,7 @@ jobs:
           version: '6.8.0'
           cache: true
           modules: 'qt5compat'
-          arch: ${{ matrix.platform == 'windows' && 'win64_msvc2022_64' || matrix.platform == 'macos' && 'clang_64' || 'gcc_64' }}
+          arch: ${{ matrix.platform == 'windows' && 'win64_msvc2022_64' || matrix.platform == 'macos' && 'clang_64' || 'linux_gcc_64' }}
 
       # Configure CXX-Qt to use the installed Qt
       - name: Configure Qt Environment
