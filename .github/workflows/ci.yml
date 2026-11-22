@@ -327,7 +327,7 @@ jobs:
 
       # 6. UPLOAD ARTIFACT
       - name: Upload Build Artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: spud-${{ matrix.platform }}
           path: ${{ matrix.platform == 'macos' && format('target/{0}/release/{1}', matrix.target, matrix.artifact_name) || format('target/release/{0}', matrix.artifact_name) }}
