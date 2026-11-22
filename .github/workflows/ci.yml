@@ -336,7 +336,7 @@ jobs:
       # 7. GITHUB RELEASE
       - name: Publish Package to GitHub Releases
         if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: ${{ matrix.platform == 'macos' && format('target/{0}/release/{1}', matrix.target, matrix.artifact_name) || format('target/release/{0}', matrix.artifact_name) }}
         env:
