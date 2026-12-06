@@ -184,7 +184,6 @@ ApplicationWindow {
                     enabled: jsonListView.currentIndex >= 0
                     onTriggered: guiHandler.copy_path_to_clipboard(jsonListView.currentIndex)
                 }
-                MenuItem { text: "Paste"; enabled: false }
                 MenuItem { text: "Select All"; enabled: false }
                 MenuSeparator {}
                 MenuItem {
