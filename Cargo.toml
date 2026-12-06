@@ -1,6 +1,6 @@
 [package]
 name = "spud"
-version = "0.1.0"
+version = "0.0.1"
 description = "Fast Json Viewer init"
 authors = ["slim <saleemadat@gmail.com>"]
 license = "MIT"

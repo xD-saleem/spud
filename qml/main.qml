@@ -20,6 +20,8 @@ ApplicationWindow {
     property string activeJsonPath: "$"
     property string fileSizeString: "Size: ---"
     property string loadTimeString: "Load: ---"
+    property bool showJsonPathBar: true
+    property bool showStatusBar: true
 
     Settings {
         id: appSettings
@@ -59,6 +61,21 @@ ApplicationWindow {
         }
     }
 
+
+    Dialog {
+        id: aboutDialog
+        title: "About Spud"
+        modal: true
+        anchors.centerIn: parent
+        standardButtons: Dialog.Ok
+
+        contentItem: Label {
+            text: "Spud\nA JSON viewer"
+            horizontalAlignment: Text.AlignHCenter
+            padding: 16
+        }
+    }
+
     Timer {
         id: searchTimer
         interval: 20
@@ -94,11 +111,13 @@ ApplicationWindow {
                 title: "File"
 
                 MenuItem {
+                    text: "New"
+                    enabled: false // Requires a document-reset operation in GuiHandler.
+                }
+                MenuItem {
                     text: "Open..."
                     onTriggered: fileDialog.open()
                 }
-
-                MenuSeparator {}
 
                 Menu {
                     id: recentMenu
@@ -118,7 +137,6 @@ ApplicationWindow {
                     MenuSeparator {
                         visible: appSettings.recentFiles.length > 0
                     }
-
                     MenuItem {
                         text: "Clear Recent"
                         visible: appSettings.recentFiles.length > 0
@@ -127,41 +145,130 @@ ApplicationWindow {
                 }
 
                 MenuSeparator {}
-
                 MenuItem {
-                    text: "Export"
-                    onTriggered: Qt.quit()
+                    text: "Save"
+                    enabled: false // No document-save API is currently exposed.
                 }
-
-                MenuSeparator {}
-
                 MenuItem {
-                    text: "Close"
+                    text: "Save As..."
+                    enabled: false
+                }
+                Menu {
+                    title: "Export"
+                    MenuItem { text: "Export as JSON"; enabled: false }
+                    MenuItem { text: "Export selected node"; enabled: false }
+                    MenuItem { text: "Export as CSV"; enabled: false }
+                }
+                MenuSeparator {}
+                MenuItem { text: "Close"; enabled: false }
+                MenuItem {
+                    text: "Exit"
                     onTriggered: Qt.quit()
                 }
             }
 
             Menu {
                 title: "Edit"
+                MenuItem {
+                    text: "Copy Key"
+                    enabled: jsonListView.currentIndex >= 0
+                    onTriggered: guiHandler.copy_text_to_clipboard(false, jsonListView.currentIndex)
+                }
+                MenuItem {
+                    text: "Copy Value"
+                    enabled: jsonListView.currentIndex >= 0
+                    onTriggered: guiHandler.copy_text_to_clipboard(true, jsonListView.currentIndex)
+                }
+                MenuItem {
+                    text: "Copy JSON Path"
+                    enabled: jsonListView.currentIndex >= 0
+                    onTriggered: guiHandler.copy_path_to_clipboard(jsonListView.currentIndex)
+                }
+                MenuItem { text: "Paste"; enabled: false }
+                MenuItem { text: "Select All"; enabled: false }
+                MenuSeparator {}
+                MenuItem {
+                    text: "Find..."
+                    onTriggered: searchField.forceActiveFocus()
+                }
+                MenuItem {
+                    text: "Find Next"
+                    enabled: searchField.text.trim().length > 0
+                    onTriggered: guiHandler.next_search_result()
+                }
+                MenuItem {
+                    text: "Find Previous"
+                    enabled: searchField.text.trim().length > 0
+                    onTriggered: guiHandler.previous_search_result()
+                }
             }
 
             Menu {
                 title: "View"
 
-                MenuItem { text: "Expand All\tShift+Alt+Right" }
-                MenuItem { text: "Expand Next Level\tAlt+Right" }
+                MenuItem {
+                    text: "Expand All"
+                    enabled: false // Requires an expand-all operation in GuiHandler.
+                }
+                MenuItem {
+                    text: "Expand One Level"
+                    enabled: jsonListView.currentIndex >= 0
+                    onTriggered: guiHandler.expand_json_node(jsonListView.currentIndex)
+                }
                 MenuSeparator {}
-                MenuItem { text: "Collapse All\tShift+Alt+Left" }
-                MenuItem { text: "Collapse Current Level\tAlt+Left" }
+                MenuItem {
+                    text: "Collapse All"
+                    enabled: false // Requires a collapse-all operation in GuiHandler.
+                }
+                MenuItem {
+                    text: "Collapse Current Node"
+                    enabled: jsonListView.currentIndex >= 0
+                    onTriggered: guiHandler.collapse_json_node(jsonListView.currentIndex)
+                }
                 MenuSeparator {}
-                MenuItem { text: "Refresh\tF5" }
+                MenuItem { text: "Tree View"; checkable: true; checked: true; enabled: false }
+                MenuItem { text: "Raw JSON View"; checkable: true; enabled: false }
                 MenuSeparator {}
-                MenuItem { text: "Hide JSONPath Bar"; checkable: true }
-                MenuItem { text: "Hide Status Bar"; checkable: true }
+                MenuItem {
+                    text: "Show JSONPath Bar"
+                    checkable: true
+                    checked: showJsonPathBar
+                    onTriggered: showJsonPathBar = checked
+                }
+                MenuItem {
+                    text: "Show Status Bar"
+                    checkable: true
+                    checked: showStatusBar
+                    onTriggered: showStatusBar = checked
+                }
+                MenuItem { text: "Show Types"; checkable: true; enabled: false }
+                MenuItem { text: "Word Wrap"; checkable: true; enabled: false }
+                MenuSeparator {}
+                MenuItem { text: "Refresh"; enabled: false }
+                MenuSeparator {}
+                MenuItem {
+                    text: "Full Screen"
+                    onTriggered: window.visibility === Window.FullScreen
+                        ? window.showNormal()
+                        : window.showFullScreen()
+                }
             }
 
             Menu {
                 title: "Help"
+
+                MenuItem { text: "Documentation"; enabled: false }
+                MenuItem { text: "Keyboard Shortcuts"; enabled: false }
+                MenuSeparator {}
+                MenuItem { text: "Report a Bug"; enabled: false }
+                MenuItem { text: "Request a Feature"; enabled: false }
+                MenuItem { text: "GitHub Repository"; enabled: false }
+                MenuSeparator {}
+                MenuItem { text: "Check for Updates"; enabled: false }
+                MenuItem {
+                    text: "About Spud"
+                    onTriggered: aboutDialog.open()
+                }
             }
         }
 
@@ -536,6 +643,7 @@ ApplicationWindow {
 
         // JSONPath bar
         Rectangle {
+            visible: showJsonPathBar
             Layout.fillWidth: true
             height: 24
             color: isDarkMode ? "#181818" : "#f0f0f0"
@@ -558,6 +666,7 @@ ApplicationWindow {
 
         // Status bar
         Rectangle {
+            visible: showStatusBar
             Layout.fillWidth: true
             height: 24
             color: isDarkMode ? "#007acc" : "#eaeaea"
