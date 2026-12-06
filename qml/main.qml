@@ -1,4 +1,4 @@
-
+import QtCore
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Dialogs
@@ -6,529 +6,585 @@ import QtQuick.Layouts
 import com.spud.json
 
 ApplicationWindow {
-id: window
+    id: window
 
-visible: true
-width: 1300
-height: 820
-title: "Spud"
+    visible: true
+    width: 1300
+    height: 820
+    title: "Spud"
 
-property bool isDarkMode: false
-color: isDarkMode ? "#1e1e1e" : "#f5f5f5"
+    property bool isDarkMode: false
+    color: isDarkMode ? "#1e1e1e" : "#f5f5f5"
 
-property string selectedJson: ""
-property string activeJsonPath: "$"
-property string fileSizeString: "Size: ---"
-property string loadTimeString: "Load: ---"
+    property string selectedJson: ""
+    property string activeJsonPath: "$"
+    property string fileSizeString: "Size: ---"
+    property string loadTimeString: "Load: ---"
 
-GuiHandler {
-    id: guiHandler
-}
-
-Timer {
-    id: searchTimer
-    interval: 20
-    repeat: true
-    running: false
-
-    onTriggered: {
-        const result = guiHandler.process_search_results()
-
-        if (result.got_result)
-            guiHandler.show_search_results()
-
-        if (result.is_finished)
-            stop()
+    Settings {
+        id: appSettings
+        property var recentFiles: []
     }
-}
 
-// Component.onCompleted: {
-//     console.log("Loading JSON...")
-//     guiHandler.load_file(
-//         "/home/slim/repos/saleem/rust/spud/src/json_viewer_engine/testdata/veryNested.json"
-//     )
-// }
+    function openJsonFile(fileUrl) {
+        let path = fileUrl.toString()
 
-header: Column {
-    width: parent.width
-    spacing: 0
+        if (path.startsWith("file://")) {
+            path = decodeURIComponent(path.replace(/^file:\/\//, ""))
+        }
 
-    MenuBar {
+        // Remove duplicates if the file is already in the list
+        let updated = appSettings.recentFiles.filter(item => item !== path)
+        // Add to the front of the list
+        updated.unshift(path)
+        // Keep only the 5 most recent files
+        appSettings.recentFiles = updated.slice(0, 5)
+
+        guiHandler.load_file(path)
+    }
+
+    GuiHandler {
+        id: guiHandler
+    }
+
+    FileDialog {
+        id: fileDialog
+
+        title: "Open JSON"
+        nameFilters: ["JSON files (*.json)", "All files (*)"]
+
+        onAccepted: {
+            console.log("Selected:", selectedFile)
+            window.openJsonFile(selectedFile)
+        }
+    }
+
+    Timer {
+        id: searchTimer
+        interval: 20
+        repeat: true
+        running: false
+
+        onTriggered: {
+            const result = guiHandler.process_search_results()
+
+            if (result.got_result)
+                guiHandler.show_search_results()
+
+            if (result.is_finished)
+                stop()
+        }
+    }
+
+    Component.onCompleted: {
+        console.log("Loading JSON...")
+        window.openJsonFile(
+            "/home/slim/repos/saleem/rust/spud/src/json_viewer_engine/testdata/veryNested.json"
+        )
+    }
+
+    header: Column {
         width: parent.width
+        spacing: 0
 
-        Menu {
-            title: "File"
+        MenuBar {
+            width: parent.width
 
-            MenuItem {
-                text: "Open..."
-                onTriggered: fileDialog.open()
-            }
+            Menu {
+                title: "File"
 
-            MenuSeparator {}
-
-            MenuItem {
-                text: "Exit"
-                onTriggered: Qt.quit()
-            }
-        }
-
-        Menu {
-            title: "Edit"
-        }
-
-        Menu {
-            title: "View"
-
-            MenuItem { text: "Expand All\tShift+Alt+Right" }
-            MenuItem { text: "Expand Next Level\tAlt+Right" }
-            MenuSeparator {}
-            MenuItem { text: "Collapse All\tShift+Alt+Left" }
-            MenuItem { text: "Collapse Current Level\tAlt+Left" }
-            MenuSeparator {}
-            MenuItem { text: "Refresh\tF5" }
-            MenuSeparator {}
-            MenuItem { text: "Hide JSONPath Bar"; checkable: true }
-            MenuItem { text: "Hide Status Bar"; checkable: true }
-        }
-
-        Menu {
-            title: "Help"
-        }
-    }
-
-    ToolBar {
-        width: parent.width
-        height: 40
-
-        background: Rectangle {
-            color: isDarkMode ? "#252526" : "#e0e0e0"
-        }
-
-        RowLayout {
-            anchors.fill: parent
-            anchors.leftMargin: 8
-            anchors.rightMargin: 8
-            spacing: 6
-
-            ToolButton {
-                id: caseInsensitiveButton
-
-                text: "Aa"
-                implicitWidth: 36
-                implicitHeight: 28
-                checkable: true
-
-                contentItem: Text {
-                    text: caseInsensitiveButton.text
-                    color: isDarkMode ? "#ffffff" : "#111111"
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
+                MenuItem {
+                    text: "Open..."
+                    onTriggered: fileDialog.open()
                 }
 
-                background: Rectangle {
-                    color: caseInsensitiveButton.checked
-                        ? (isDarkMode ? "#094771" : "#007acc")
-                        : (caseInsensitiveButton.hovered
-                           ? (isDarkMode ? "#2a2d2e" : "#d0d0d0")
-                           : "transparent")
-                    radius: 3
-                }
-
-                onClicked: guiHandler.toggle_case_insensitive(checked)
-            }
-
-            ToolButton {
-                id: regexButton
-
-                text: ".*"
-                implicitWidth: 36
-                implicitHeight: 28
-                checkable: true
-
-                contentItem: Text {
-                    text: regexButton.text
-                    color: isDarkMode ? "#ffffff" : "#111111"
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                }
-
-                background: Rectangle {
-                    color: regexButton.checked
-                        ? (isDarkMode ? "#094771" : "#007acc")
-                        : (regexButton.hovered
-                           ? (isDarkMode ? "#2a2d2e" : "#d0d0d0")
-                           : "transparent")
-                    radius: 3
-                }
-            }
-
-            TextField {
-                id: searchField
-
-                Layout.fillWidth: true
-                implicitHeight: 28
-                placeholderText: "Search..."
-                color: isDarkMode ? "#d4d4d4" : "#111111"
-                placeholderTextColor: isDarkMode ? "#858585" : "#666666"
-                selectByMouse: true
-
-                property bool hasSearched: false
-                property string lastSearchText: ""
-
-                background: Rectangle {
-                    color: isDarkMode ? "#3c3c3c" : "#ffffff"
-                    border.color: isDarkMode ? "transparent" : "#cccccc"
-                    radius: 3
-                }
-
-                onTextChanged: {
-                    if (text !== lastSearchText)
-                        hasSearched = false
-                }
-
-                onAccepted: {
-                    const query = text.trim()
-
-                    if (query.length === 0)
-                        return
-
-                    if (!hasSearched || query !== lastSearchText) {
-                        searchTimer.stop()
-
-                        guiHandler.search_keyword(query)
-
-                        lastSearchText = query
-                        hasSearched = true
-
-                        searchTimer.start()
-                    } else {
-                        guiHandler.next_search_result()
-                    }
-                }
-            }
-
-            ToolButton {
-                text: "<"
-                implicitWidth: 32
-                implicitHeight: 28
-
-                ToolTip.visible: hovered
-                ToolTip.text: "Previous search result"
-
-                contentItem: Text {
-                    text: parent.text
-                    color: isDarkMode ? "#ffffff" : "#111111"
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                }
-
-                background: Rectangle {
-                    color: parent.hovered
-                        ? (isDarkMode ? "#2a2d2e" : "#d0d0d0")
-                        : "transparent"
-                    radius: 3
-                }
-
-                onClicked: guiHandler.previous_search_result()
-            }
-
-            ToolButton {
-                text: ">"
-                implicitWidth: 32
-                implicitHeight: 28
-
-                ToolTip.visible: hovered
-                ToolTip.text: "Next search result"
-
-                contentItem: Text {
-                    text: parent.text
-                    color: isDarkMode ? "#ffffff" : "#111111"
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                }
-
-                background: Rectangle {
-                    color: parent.hovered
-                        ? (isDarkMode ? "#2a2d2e" : "#d0d0d0")
-                        : "transparent"
-                    radius: 3
-                }
-
-                onClicked: guiHandler.next_search_result()
-            }
-
-            Text {
-                id: searchPosition
-
-                Layout.preferredWidth: 55
-                text: "0/0"
-                color: isDarkMode ? "#cccccc" : "#333333"
-                font.pixelSize: 12
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-            }
-
-            ToolButton {
-                text: isDarkMode ? "🌙" : "☀️"
-                implicitWidth: 36
-                implicitHeight: 28
-
-                ToolTip.visible: hovered
-                ToolTip.text: "Toggle Dark/Light Mode"
-
-                contentItem: Text {
-                    text: parent.text
-                    color: isDarkMode ? "#ffffff" : "#111111"
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                }
-
-                background: Rectangle {
-                    color: parent.hovered
-                        ? (isDarkMode ? "#2a2d2e" : "#d0d0d0")
-                        : "transparent"
-                    radius: 3
-                }
-
-                onClicked: isDarkMode = !isDarkMode
-            }
-        }
-    }
-}
-
-FileDialog {
-    id: fileDialog
-
-    title: "Open JSON"
-    nameFilters: ["JSON files (*.json)", "All files (*)"]
-
-    onAccepted: {
-        console.log("Selected:", selectedFile)
-        guiHandler.load_file(selectedFile.toString())
-    }
-}
-
-ColumnLayout {
-    anchors.fill: parent
-    spacing: 0
-
-    Rectangle {
-        Layout.fillWidth: true
-        Layout.fillHeight: true
-        color: isDarkMode ? "#1e1e1e" : "#ffffff"
-
-        ListView {
-            id: jsonListView
-
-            anchors.fill: parent
-            model: guiHandler
-            currentIndex: -1
-            boundsBehavior: Flickable.StopAtBounds
-            clip: true
-
-            Connections {
-                target: guiHandler
-
-                function onScrollToRow(row) {
-                    if (row < 0 || row >= jsonListView.count)
-                        return
-
-                    jsonListView.currentIndex = row
-                    jsonListView.positionViewAtIndex(
-                        row, ListView.Contain
-                    )
-                }
-
-                function onSearchPositionChanged(current, total) {
-                    searchPosition.text = current + "/" + total
-                }
-
-                function onFileLoaded(fileSize, duration) {
-                  console.log("ON FILE LOADED:", fileSize, duration);
-                  fileSizeString = "Size: " + formatFileSize(fileSize);
-                  loadTimeString = "Loaded in " + duration;
-                }
-
-                function formatFileSize(bytes) {
-                  if (bytes < 1024)
-                      return bytes + " B";
-                  if (bytes < 1024 * 1024)
-                      return (bytes / 1024).toFixed(2) + " KB";
-                  if (bytes < 1024 * 1024 * 1024)
-                      return (bytes / (1024 * 1024)).toFixed(2) + " MB";
-                  if (bytes < 1024 * 1024 * 1024 * 1024)
-                      return (bytes / (1024 * 1024 * 1024)).toFixed(2) + " GB";
-
-                  return (bytes / (1024 * 1024 * 1024 * 1024)).toFixed(2) + " TB";
-                }
-              }
-
-            ScrollBar.vertical: ScrollBar {
-                policy: ScrollBar.AlwaysOn
-            }
-
-            delegate: Rectangle {
-                id: rowDelegate
-
-                required property int index
-                required property int depth
-                required property bool hasChildren
-                required property bool expanded
-                required property bool searchHit
-                required property string displayLabel
-                required property string highlightedLabel
-
-                width: jsonListView.width
-                height: 26
-
-                color: searchHit
-                    ? (isDarkMode ? "#37373d" : "#d6d6d6")
-                    : (ListView.isCurrentItem
-                       ? (isDarkMode ? "#2a2d2e" : "#cce4f7")
-                       : (isDarkMode
-                          ? "transparent"
-                          : (index % 2 === 0 ? "#ffffff" : "#f7fbff")))
-
-                // Row selection is handled separately from expansion.
-                TapHandler {
-                    acceptedButtons: Qt.LeftButton | Qt.RightButton
-
-                    onTapped: function(eventPoint, button) {
-                        jsonListView.currentIndex = index
-                        activeJsonPath = guiHandler.get_path(index)
-                        selectedJson = displayLabel
-
-                        if (button === Qt.RightButton)
-                            rowContextMenu.popup()
-                    }
-                }
-
-                RowLayout {
-                    anchors.fill: parent
-                    spacing: 4
-
-                    Item {
-                        Layout.preferredWidth: 12 + depth * 16
-                        Layout.fillHeight: true
-                    }
-
-                    Item {
-                        Layout.preferredWidth: 18
-                        Layout.fillHeight: true
-
-                        Text {
-                            anchors.centerIn: parent
-                            text: hasChildren
-                                ? (expanded ? "▾" : "▸")
-                                : ""
-                            color: isDarkMode ? "#858585" : "#555555"
-                            font.pixelSize: 12
-                        }
-
-                        TapHandler {
-                            enabled: hasChildren
-                            acceptedButtons: Qt.LeftButton
-
-                            onTapped: {
-                                if (expanded)
-                                    guiHandler.collapse_json_node(index)
-                                else
-                                    guiHandler.expand_json_node(index)
-                            }
-                        }
-                    }
-
-                    Text {
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-
-                        text: highlightedLabel
-                        textFormat: Text.RichText
-                        font.family: "Consolas"
-                        font.pixelSize: 13
-                        color: isDarkMode ? "#d4d4d4" : "#111111"
-                        elide: Text.ElideRight
-                        verticalAlignment: Text.AlignVCenter
-                    }
-                }
+                MenuSeparator {}
 
                 Menu {
-                    id: rowContextMenu
+                    id: recentMenu
+                    title: "Open Recent"
+                    enabled: appSettings.recentFiles.length > 0
 
-                    MenuItem {
-                        text: "Copy Key"
-                        onTriggered:
-                            guiHandler.copy_text_to_clipboard(false, index)
+                    Instantiator {
+                        model: appSettings.recentFiles
+                        delegate: MenuItem {
+                            text: modelData.split("/").pop()
+                            onTriggered: window.openJsonFile(modelData)
+                        }
+                        onObjectAdded: (index, object) => recentMenu.insertItem(index, object)
+                        onObjectRemoved: (index, object) => recentMenu.removeItem(object)
+                    }
+
+                    MenuSeparator {
+                        visible: appSettings.recentFiles.length > 0
                     }
 
                     MenuItem {
-                        text: "Copy Value"
-                        onTriggered:
-                            guiHandler.copy_text_to_clipboard(true, index)
+                        text: "Clear Recent"
+                        visible: appSettings.recentFiles.length > 0
+                        onTriggered: appSettings.recentFiles = []
+                    }
+                }
+
+                MenuSeparator {}
+
+                MenuItem {
+                    text: "Export"
+                    onTriggered: Qt.quit()
+                }
+
+                MenuSeparator {}
+
+                MenuItem {
+                    text: "Close"
+                    onTriggered: Qt.quit()
+                }
+            }
+
+            Menu {
+                title: "Edit"
+            }
+
+            Menu {
+                title: "View"
+
+                MenuItem { text: "Expand All\tShift+Alt+Right" }
+                MenuItem { text: "Expand Next Level\tAlt+Right" }
+                MenuSeparator {}
+                MenuItem { text: "Collapse All\tShift+Alt+Left" }
+                MenuItem { text: "Collapse Current Level\tAlt+Left" }
+                MenuSeparator {}
+                MenuItem { text: "Refresh\tF5" }
+                MenuSeparator {}
+                MenuItem { text: "Hide JSONPath Bar"; checkable: true }
+                MenuItem { text: "Hide Status Bar"; checkable: true }
+            }
+
+            Menu {
+                title: "Help"
+            }
+        }
+
+        ToolBar {
+            width: parent.width
+            height: 40
+
+            background: Rectangle {
+                color: isDarkMode ? "#252526" : "#e0e0e0"
+            }
+
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 8
+                anchors.rightMargin: 8
+                spacing: 6
+
+                ToolButton {
+                    id: caseInsensitiveButton
+
+                    text: "Aa"
+                    implicitWidth: 36
+                    implicitHeight: 28
+                    checkable: true
+
+                    contentItem: Text {
+                        text: caseInsensitiveButton.text
+                        color: isDarkMode ? "#ffffff" : "#111111"
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
                     }
 
-                    MenuItem {
-                        text: "Copy Path"
-                        onTriggered:
-                            guiHandler.copy_path_to_clipboard(index)
+                    background: Rectangle {
+                        color: caseInsensitiveButton.checked
+                            ? (isDarkMode ? "#094771" : "#007acc")
+                            : (caseInsensitiveButton.hovered
+                               ? (isDarkMode ? "#2a2d2e" : "#d0d0d0")
+                               : "transparent")
+                        radius: 3
                     }
+
+                    onClicked: guiHandler.toggle_case_insensitive(checked)
+                }
+
+                ToolButton {
+                    id: regexButton
+
+                    text: ".*"
+                    implicitWidth: 36
+                    implicitHeight: 28
+                    checkable: true
+
+                    contentItem: Text {
+                        text: regexButton.text
+                        color: isDarkMode ? "#ffffff" : "#111111"
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                    }
+
+                    background: Rectangle {
+                        color: regexButton.checked
+                            ? (isDarkMode ? "#094771" : "#007acc")
+                            : (regexButton.hovered
+                               ? (isDarkMode ? "#2a2d2e" : "#d0d0d0")
+                               : "transparent")
+                        radius: 3
+                    }
+                }
+
+                TextField {
+                    id: searchField
+
+                    Layout.fillWidth: true
+                    implicitHeight: 28
+                    placeholderText: "Search..."
+                    color: isDarkMode ? "#d4d4d4" : "#111111"
+                    placeholderTextColor: isDarkMode ? "#858585" : "#666666"
+                    selectByMouse: true
+
+                    property bool hasSearched: false
+                    property string lastSearchText: ""
+
+                    background: Rectangle {
+                        color: isDarkMode ? "#3c3c3c" : "#ffffff"
+                        border.color: isDarkMode ? "transparent" : "#cccccc"
+                        radius: 3
+                    }
+
+                    onTextChanged: {
+                        if (text !== lastSearchText)
+                            hasSearched = false
+                    }
+
+                    onAccepted: {
+                        const query = text.trim()
+
+                        if (query.length === 0)
+                            return
+
+                        if (!hasSearched || query !== lastSearchText) {
+                            searchTimer.stop()
+
+                            guiHandler.search_keyword(query)
+
+                            lastSearchText = query
+                            hasSearched = true
+
+                            searchTimer.start()
+                        } else {
+                            guiHandler.next_search_result()
+                        }
+                    }
+                }
+
+                ToolButton {
+                    text: "<"
+                    implicitWidth: 32
+                    implicitHeight: 28
+
+                    ToolTip.visible: hovered
+                    ToolTip.text: "Previous search result"
+
+                    contentItem: Text {
+                        text: parent.text
+                        color: isDarkMode ? "#ffffff" : "#111111"
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                    }
+
+                    background: Rectangle {
+                        color: parent.hovered
+                            ? (isDarkMode ? "#2a2d2e" : "#d0d0d0")
+                            : "transparent"
+                        radius: 3
+                    }
+
+                    onClicked: guiHandler.previous_search_result()
+                }
+
+                ToolButton {
+                    text: ">"
+                    implicitWidth: 32
+                    implicitHeight: 28
+
+                    ToolTip.visible: hovered
+                    ToolTip.text: "Next search result"
+
+                    contentItem: Text {
+                        text: parent.text
+                        color: isDarkMode ? "#ffffff" : "#111111"
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                    }
+
+                    background: Rectangle {
+                        color: parent.hovered
+                            ? (isDarkMode ? "#2a2d2e" : "#d0d0d0")
+                            : "transparent"
+                        radius: 3
+                    }
+
+                    onClicked: guiHandler.next_search_result()
+                }
+
+                Text {
+                    id: searchPosition
+
+                    Layout.preferredWidth: 55
+                    text: "0/0"
+                    color: isDarkMode ? "#cccccc" : "#333333"
+                    font.pixelSize: 12
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                }
+
+                ToolButton {
+                    text: isDarkMode ? "🌙" : "☀️"
+                    implicitWidth: 36
+                    implicitHeight: 28
+
+                    ToolTip.visible: hovered
+                    ToolTip.text: "Toggle Dark/Light Mode"
+
+                    contentItem: Text {
+                        text: parent.text
+                        color: isDarkMode ? "#ffffff" : "#111111"
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                    }
+
+                    background: Rectangle {
+                        color: parent.hovered
+                            ? (isDarkMode ? "#2a2d2e" : "#d0d0d0")
+                            : "transparent"
+                        radius: 3
+                    }
+
+                    onClicked: isDarkMode = !isDarkMode
                 }
             }
         }
     }
 
-    // JSONPath bar
-    Rectangle {
-        Layout.fillWidth: true
-        height: 24
-        color: isDarkMode ? "#181818" : "#f0f0f0"
-        border.color: isDarkMode ? "#2d2d2d" : "#cccccc"
-        border.width: 1
+    ColumnLayout {
+        anchors.fill: parent
+        spacing: 0
 
-        Text {
-            anchors.left: parent.left
-            anchors.leftMargin: 10
-            anchors.verticalCenter: parent.verticalCenter
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            color: isDarkMode ? "#1e1e1e" : "#ffffff"
 
-            text: activeJsonPath
-            color: isDarkMode ? "#9cdcfe" : "#005cc5"
-            font.family: "Consolas"
-            font.pixelSize: 12
-            elide: Text.ElideMiddle
-            width: parent.width - 20
+            ListView {
+                id: jsonListView
+
+                anchors.fill: parent
+                model: guiHandler
+                currentIndex: -1
+                boundsBehavior: Flickable.StopAtBounds
+                clip: true
+
+                Connections {
+                    target: guiHandler
+
+                    function onScrollToRow(row) {
+                        if (row < 0 || row >= jsonListView.count)
+                            return
+
+                        jsonListView.currentIndex = row
+                        jsonListView.positionViewAtIndex(
+                            row, ListView.Contain
+                        )
+                    }
+
+                    function onSearchPositionChanged(current, total) {
+                        searchPosition.text = current + "/" + total
+                    }
+
+                    function onFileLoaded(fileSize, duration) {
+                        console.log("ON FILE LOADED:", fileSize, duration)
+                        fileSizeString = "Size: " + formatFileSize(fileSize)
+                        loadTimeString = "Loaded in " + duration
+                    }
+
+                    function formatFileSize(bytes) {
+                        if (bytes < 1024)
+                            return bytes + " B"
+                        if (bytes < 1024 * 1024)
+                            return (bytes / 1024).toFixed(2) + " KB"
+                        if (bytes < 1024 * 1024 * 1024)
+                            return (bytes / (1024 * 1024)).toFixed(2) + " MB"
+                        if (bytes < 1024 * 1024 * 1024 * 1024)
+                            return (bytes / (1024 * 1024 * 1024)).toFixed(2) + " GB"
+
+                        return (bytes / (1024 * 1024 * 1024 * 1024)).toFixed(2) + " TB"
+                    }
+                }
+
+                ScrollBar.vertical: ScrollBar {
+                    policy: ScrollBar.AlwaysOn
+                }
+
+                delegate: Rectangle {
+                    id: rowDelegate
+
+                    required property int index
+                    required property int depth
+                    required property bool hasChildren
+                    required property bool expanded
+                    required property bool searchHit
+                    required property string displayLabel
+                    required property string highlightedLabel
+
+                    width: jsonListView.width
+                    height: 26
+
+                    color: searchHit
+                        ? (isDarkMode ? "#37373d" : "#d6d6d6")
+                        : (ListView.isCurrentItem
+                           ? (isDarkMode ? "#2a2d2e" : "#cce4f7")
+                           : (isDarkMode
+                              ? "transparent"
+                              : (index % 2 === 0 ? "#ffffff" : "#f7fbff")))
+
+                    // Row selection is handled separately from expansion.
+                    TapHandler {
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton
+
+                        onTapped: function(eventPoint, button) {
+                            jsonListView.currentIndex = index
+                            activeJsonPath = guiHandler.get_path(index)
+                            selectedJson = displayLabel
+
+                            if (button === Qt.RightButton)
+                                rowContextMenu.popup()
+                        }
+                    }
+
+                    RowLayout {
+                        anchors.fill: parent
+                        spacing: 4
+
+                        Item {
+                            Layout.preferredWidth: 12 + depth * 16
+                            Layout.fillHeight: true
+                        }
+
+                        Item {
+                            Layout.preferredWidth: 18
+                            Layout.fillHeight: true
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: hasChildren
+                                    ? (expanded ? "▾" : "▸")
+                                    : ""
+                                color: isDarkMode ? "#858585" : "#555555"
+                                font.pixelSize: 12
+                            }
+
+                            TapHandler {
+                                enabled: hasChildren
+                                acceptedButtons: Qt.LeftButton
+
+                                onTapped: {
+                                    if (expanded)
+                                        guiHandler.collapse_json_node(index)
+                                    else
+                                        guiHandler.expand_json_node(index)
+                                }
+                            }
+                        }
+
+                        Text {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+
+                            text: highlightedLabel
+                            textFormat: Text.RichText
+                            font.family: "Consolas"
+                            font.pixelSize: 13
+                            color: isDarkMode ? "#d4d4d4" : "#111111"
+                            elide: Text.ElideRight
+                            verticalAlignment: Text.AlignVCenter
+                        }
+                    }
+
+                    Menu {
+                        id: rowContextMenu
+
+                        MenuItem {
+                            text: "Copy Key"
+                            onTriggered:
+                                guiHandler.copy_text_to_clipboard(false, index)
+                        }
+
+                        MenuItem {
+                            text: "Copy Value"
+                            onTriggered:
+                                guiHandler.copy_text_to_clipboard(true, index)
+                        }
+
+                        MenuItem {
+                            text: "Copy Path"
+                            onTriggered:
+                                guiHandler.copy_path_to_clipboard(index)
+                        }
+                    }
+                }
+            }
         }
-    }
 
-    // Status bar
-    Rectangle {
-        Layout.fillWidth: true
-        height: 24
-        color: isDarkMode ? "#007acc" : "#eaeaea"
-
-        RowLayout {
-            anchors.fill: parent
-            anchors.leftMargin: 10
-            anchors.rightMargin: 10
+        // JSONPath bar
+        Rectangle {
+            Layout.fillWidth: true
+            height: 24
+            color: isDarkMode ? "#181818" : "#f0f0f0"
+            border.color: isDarkMode ? "#2d2d2d" : "#cccccc"
+            border.width: 1
 
             Text {
-                text: fileSizeString
-                color: isDarkMode ? "#ffffff" : "#333333"
-                font.pixelSize: 12
-                verticalAlignment: Text.AlignVCenter
-            }
+                anchors.left: parent.left
+                anchors.leftMargin: 10
+                anchors.verticalCenter: parent.verticalCenter
 
-            Item {
-                Layout.fillWidth: true
-            }
-
-            Text {
-                text: loadTimeString
-                color: isDarkMode ? "#ffffff" : "#333333"
+                text: activeJsonPath
+                color: isDarkMode ? "#9cdcfe" : "#005cc5"
+                font.family: "Consolas"
                 font.pixelSize: 12
-                verticalAlignment: Text.AlignVCenter
+                elide: Text.ElideMiddle
+                width: parent.width - 20
+            }
+        }
+
+        // Status bar
+        Rectangle {
+            Layout.fillWidth: true
+            height: 24
+            color: isDarkMode ? "#007acc" : "#eaeaea"
+
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 10
+                anchors.rightMargin: 10
+
+                Text {
+                    text: fileSizeString
+                    color: isDarkMode ? "#ffffff" : "#333333"
+                    font.pixelSize: 12
+                    verticalAlignment: Text.AlignVCenter
+                }
+
+                Item {
+                    Layout.fillWidth: true
+                }
+
+                Text {
+                    text: loadTimeString
+                    color: isDarkMode ? "#ffffff" : "#333333"
+                    font.pixelSize: 12
+                    verticalAlignment: Text.AlignVCenter
+                }
             }
         }
     }
 }
-}
-
