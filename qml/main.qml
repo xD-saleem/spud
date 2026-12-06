@@ -93,12 +93,12 @@ ApplicationWindow {
         }
     }
 
-    Component.onCompleted: {
-        console.log("Loading JSON...")
-        window.openJsonFile(
-            "/home/slim/repos/saleem/rust/spud/src/json_viewer_engine/testdata/veryNested.json"
-        )
-    }
+    // Component.onCompleted: {
+    //     console.log("Loading JSON...")
+    //     window.openJsonFile(
+    //         "/home/slim/repos/saleem/rust/spud/src/json_viewer_engine/testdata/veryNested.json"
+    //     )
+    // }
 
     header: Column {
         width: parent.width
