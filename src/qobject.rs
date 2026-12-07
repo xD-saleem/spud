@@ -22,7 +22,6 @@ use crate::types::types::SEARCH_HIT_ROLE;
 
 #[cxx_qt::bridge]
 mod qobject {
-
     unsafe extern "C++" {
         include!("cxx-qt-lib/qstring.h");
 
@@ -522,24 +521,6 @@ impl qobject::GuiHandler {
         crate::qobject::qobject::set_clipboard_text(&qstring);
     }
 
-    fn on_add_row(mut self: core::pin::Pin<&mut Self>, index: usize, row: ModelRow) {
-        if index >= self.rows.len() {
-            return;
-        }
-
-        let insert_index = index + 1;
-
-        self.as_mut().begin_insert_rows(
-            QModelIndex::default(),
-            insert_index as i32,
-            insert_index as i32,
-        );
-
-        self.as_mut().rust_mut().insert_row(insert_index, row);
-
-        self.as_mut().end_insert_rows();
-    }
-
     fn get_path(self: core::pin::Pin<&mut Self>, visual_row: i32) -> QString {
         if visual_row < 0 {
             return QString::from("");
@@ -555,14 +536,12 @@ impl qobject::GuiHandler {
     }
 
     fn collapse_json_node(mut self: core::pin::Pin<&mut Self>, visual_row: i32) {
-        self.as_mut().begin_reset_model();
         if visual_row < 0 {
             return;
         }
 
         let visual_row = visual_row as usize;
 
-        // TODO: check if we need to use usize everywhere
         if visual_row >= self.rows.len() {
             return;
         }
@@ -576,36 +555,40 @@ impl qobject::GuiHandler {
             last += 1;
         }
 
-        if last == first {
-            return;
+        if last > first {
+            self.as_mut().begin_remove_rows(
+                QModelIndex::default(),
+                first as i32,
+                (last - 1) as i32,
+            );
+
+            self.as_mut().rust_mut().remove_rows(first, last);
+
+            self.as_mut().end_remove_rows();
         }
-
-        self.as_mut()
-            .begin_remove_rows(QModelIndex::default(), first as i32, (last - 1) as i32);
-
-        self.as_mut().rust_mut().remove_rows(first, last);
-
-        self.as_mut().end_remove_rows();
 
         self.as_mut().rust_mut().mark_as_expanded(visual_row, false);
 
-        self.as_mut().end_reset_model();
+        let model_index = self
+            .as_mut()
+            .index(visual_row as i32, 0, &QModelIndex::default());
+
+        let roles = QVector::from([EXPANDED_ROLE]);
+
+        self.as_mut()
+            .data_changed(&model_index, &model_index, &roles);
     }
 
     fn expand_json_node(mut self: core::pin::Pin<&mut Self>, index: usize) {
-        self.as_mut().begin_reset_model();
-
         if index >= self.rows.len() {
             return;
         }
 
-        let selected_node = &self.rows[index];
-
-        if selected_node.expanded {
+        if self.rows[index].expanded {
             return;
         }
 
-        let children = match self.engine.expand_node(&selected_node.node) {
+        let children = match self.engine.expand_node(&self.rows[index].node) {
             Ok(children) => children,
             Err(err) => {
                 eprintln!("Failed to expand node: {}", err);
@@ -614,17 +597,24 @@ impl qobject::GuiHandler {
         };
 
         if children.is_empty() {
-            return; // No children
+            return;
         }
 
-        let mut insert_row = index;
+        let insert_start = index + 1;
+        let insert_end = insert_start + children.len() - 1;
 
-        for child in children {
+        self.as_mut().begin_insert_rows(
+            QModelIndex::default(),
+            insert_start as i32,
+            insert_end as i32,
+        );
+
+        for (offset, child) in children.into_iter().enumerate() {
             let display_label = self.build_label(&child);
             let has_children = child.node_type != Value;
             let depth = child.depth;
 
-            let r = ModelRow {
+            let row = ModelRow {
                 node: child,
                 display_label,
                 has_children,
@@ -633,14 +623,23 @@ impl qobject::GuiHandler {
                 depth,
             };
 
-            self.as_mut().on_add_row(insert_row, r);
-
-            insert_row += 1;
+            self.as_mut()
+                .rust_mut()
+                .insert_row(insert_start + offset, row);
         }
+
+        self.as_mut().end_insert_rows();
 
         self.as_mut().rust_mut().mark_as_expanded(index, true);
 
-        self.as_mut().end_reset_model();
+        let model_index = self
+            .as_mut()
+            .index(index as i32, 0, &QModelIndex::default());
+
+        let roles = QVector::from([EXPANDED_ROLE]);
+
+        self.as_mut()
+            .data_changed(&model_index, &model_index, &roles);
     }
 
     fn row_count(&self, _parent: &QModelIndex) -> i32 {
