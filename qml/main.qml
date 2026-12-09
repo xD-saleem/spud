@@ -1,3 +1,4 @@
+
 import QtCore
 import QtQuick
 import QtQuick.Controls
@@ -61,6 +62,216 @@ ApplicationWindow {
         }
     }
 
+    // ============================================================================
+    // ACTIONS (Defined at Window level so shortcuts work globally)
+    // ============================================================================
+    // File Actions
+    Action {
+        id: openFileAction
+        text: "Open..."
+        shortcut: StandardKey.Open
+        onTriggered: fileDialog.open()
+    }
+
+    Action {
+        id: exitAppAction
+        text: "Exit"
+        shortcut: StandardKey.Quit
+        onTriggered: Qt.quit()
+    }
+
+    // Edit Actions
+    Action {
+        id: copyKeyAction
+        text: "Copy Key"
+        shortcut: "Ctrl+Shift+C"
+        enabled: jsonListView.currentIndex >= 0
+        onTriggered: guiHandler.copy_text_to_clipboard(false, jsonListView.currentIndex)
+    }
+
+    Action {
+        id: copyValueAction
+        text: "Copy Value"
+        shortcut: StandardKey.Copy
+        enabled: jsonListView.currentIndex >= 0 && !searchField.activeFocus
+        onTriggered: guiHandler.copy_text_to_clipboard(true, jsonListView.currentIndex)
+    }
+
+    Action {
+        id: copyPathAction
+        text: "Copy JSON Path"
+        shortcut: "Ctrl+Alt+C"
+        enabled: jsonListView.currentIndex >= 0
+        onTriggered: guiHandler.copy_path_to_clipboard(jsonListView.currentIndex)
+    }
+
+    Action {
+        id: findAction
+        text: "Find..."
+        shortcut: StandardKey.Find
+        onTriggered: searchField.forceActiveFocus()
+    }
+
+    Action {
+        id: findNextAction
+        text: "Find Next"
+        shortcut: StandardKey.FindNext
+        enabled: searchField.text.trim().length > 0
+        onTriggered: guiHandler.next_search_result()
+    }
+
+    Action {
+        id: findPrevAction
+        text: "Find Previous"
+        shortcut: StandardKey.FindPrevious
+        enabled: searchField.text.trim().length > 0
+        onTriggered: guiHandler.previous_search_result()
+    }
+
+    // View Actions
+    Action {
+        id: expandNodeAction
+        text: "Expand One Level"
+        shortcut: "Ctrl+Right"
+        enabled: jsonListView.currentIndex >= 0
+        onTriggered: guiHandler.expand_json_node(jsonListView.currentIndex)
+    }
+
+    Action {
+        id: collapseNodeAction
+        text: "Collapse Current Node"
+        shortcut: "Ctrl+Left"
+        enabled: jsonListView.currentIndex >= 0
+        onTriggered: guiHandler.collapse_json_node(jsonListView.currentIndex)
+    }
+
+    Action {
+        id: toggleJsonPathBarAction
+        text: "Show JSONPath Bar"
+        shortcut: "Ctrl+Shift+P"
+        checkable: true
+        checked: showJsonPathBar
+        onTriggered: showJsonPathBar = checked
+    }
+
+    Action {
+        id: toggleStatusBarAction
+        text: "Show Status Bar"
+        shortcut: "Ctrl+Shift+B"
+        checkable: true
+        checked: showStatusBar
+        onTriggered: showStatusBar = checked
+    }
+
+    Action {
+        id: fullScreenAction
+        text: "Full Screen"
+        shortcut: StandardKey.FullScreen
+        onTriggered: window.visibility === Window.FullScreen
+            ? window.showNormal()
+            : window.showFullScreen()
+    }
+
+    // Help Actions
+    Action {
+        id: showShortcutsAction
+        text: "Keyboard Shortcuts"
+        shortcut: "F1"
+        onTriggered: shortcutsDialog.open()
+    }
+
+    // Global Escape Handler
+    Shortcut {
+        sequence: StandardKey.Cancel
+        onActivated: {
+            if (searchField.activeFocus) {
+                searchField.focus = false
+                jsonListView.forceActiveFocus()
+            } else if (window.visibility === Window.FullScreen) {
+                window.showNormal()
+            }
+        }
+    }
+
+    // ============================================================================
+    // DIALOGS & TIMERS
+    // ============================================================================
+    Dialog {
+        id: shortcutsDialog
+        title: "Keyboard Shortcuts"
+        modal: true
+        anchors.centerIn: parent
+        width: 440
+        standardButtons: Dialog.Close
+
+        property var shortcutActions: [
+            { category: "File", items: [openFileAction, exitAppAction] },
+            { category: "Edit", items: [copyKeyAction, copyValueAction, copyPathAction, findAction, findNextAction, findPrevAction] },
+            { category: "View", items: [expandNodeAction, collapseNodeAction, toggleJsonPathBarAction, toggleStatusBarAction, fullScreenAction] },
+            { category: "Help", items: [showShortcutsAction] }
+        ]
+
+        function formatShortcut(seq) {
+            if (typeof seq === "string") return seq
+            if (seq === StandardKey.Open) return Qt.platform.os === "osx" ? "Cmd+O" : "Ctrl+O"
+            if (seq === StandardKey.Quit) return Qt.platform.os === "osx" ? "Cmd+Q" : "Ctrl+Q"
+            if (seq === StandardKey.Copy) return Qt.platform.os === "osx" ? "Cmd+C" : "Ctrl+C"
+            if (seq === StandardKey.Find) return Qt.platform.os === "osx" ? "Cmd+F" : "Ctrl+F"
+            if (seq === StandardKey.FindNext) return Qt.platform.os === "osx" ? "Cmd+G" : "F3"
+            if (seq === StandardKey.FindPrevious) return Qt.platform.os === "osx" ? "Shift+Cmd+G" : "Shift+F3"
+            if (seq === StandardKey.FullScreen) return Qt.platform.os === "osx" ? "Ctrl+Cmd+F" : "F11"
+            return ""
+        }
+
+        contentItem: ColumnLayout {
+            spacing: 12
+
+            Repeater {
+                model: shortcutsDialog.shortcutActions
+
+                delegate: ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
+
+                    Label {
+                        text: modelData.category
+                        font.bold: true
+                        opacity: 0.7
+                        Layout.topMargin: index > 0 ? 6 : 0
+                    }
+
+                    Repeater {
+                        model: modelData.items
+
+                        delegate: RowLayout {
+                            Layout.fillWidth: true
+                            height: 26
+
+                            Label {
+                                text: modelData.text
+                                Layout.fillWidth: true
+                            }
+
+                            Rectangle {
+                                color: palette.midlight
+                                radius: 4
+                                implicitWidth: keyLabel.implicitWidth + 14
+                                implicitHeight: keyLabel.implicitHeight + 6
+
+                                Label {
+                                    id: keyLabel
+                                    anchors.centerIn: parent
+                                    text: shortcutsDialog.formatShortcut(modelData.shortcut)
+                                    font.family: "monospace"
+                                    font.bold: true
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     Dialog {
         id: aboutDialog
@@ -70,7 +281,7 @@ ApplicationWindow {
         standardButtons: Dialog.Ok
 
         contentItem: Label {
-            text: "Spud\nA JSON viewer"
+            text: "An optimized JSON viewer"
             horizontalAlignment: Text.AlignHCenter
             padding: 16
         }
@@ -93,13 +304,9 @@ ApplicationWindow {
         }
     }
 
-    // Component.onCompleted: {
-    //     console.log("Loading JSON...")
-    //     window.openJsonFile(
-    //         "/home/slim/repos/saleem/rust/spud/src/json_viewer_engine/testdata/veryNested.json"
-    //     )
-    // }
-
+    // ============================================================================
+    // HEADER & MENU BAR
+    // ============================================================================
     header: Column {
         width: parent.width
         spacing: 0
@@ -114,10 +321,7 @@ ApplicationWindow {
                     text: "New"
                     enabled: false // Requires a document-reset operation in GuiHandler.
                 }
-                MenuItem {
-                    text: "Open..."
-                    onTriggered: fileDialog.open()
-                }
+                MenuItem { action: openFileAction }
 
                 Menu {
                     id: recentMenu
@@ -126,6 +330,7 @@ ApplicationWindow {
 
                     Instantiator {
                         model: appSettings.recentFiles
+
                         delegate: MenuItem {
                             text: modelData.split("/").pop()
                             onTriggered: window.openJsonFile(modelData)
@@ -161,109 +366,65 @@ ApplicationWindow {
                 }
                 MenuSeparator {}
                 MenuItem { text: "Close"; enabled: false }
-                MenuItem {
-                    text: "Exit"
-                    onTriggered: Qt.quit()
-                }
+                MenuItem { action: exitAppAction }
             }
 
             Menu {
                 title: "Edit"
-                MenuItem {
-                    text: "Copy Key"
-                    enabled: jsonListView.currentIndex >= 0
-                    onTriggered: guiHandler.copy_text_to_clipboard(false, jsonListView.currentIndex)
-                }
-                MenuItem {
-                    text: "Copy Value"
-                    enabled: jsonListView.currentIndex >= 0
-                    onTriggered: guiHandler.copy_text_to_clipboard(true, jsonListView.currentIndex)
-                }
-                MenuItem {
-                    text: "Copy JSON Path"
-                    enabled: jsonListView.currentIndex >= 0
-                    onTriggered: guiHandler.copy_path_to_clipboard(jsonListView.currentIndex)
-                }
+                MenuItem { action: copyKeyAction }
+                MenuItem { action: copyValueAction }
+                MenuItem { action: copyPathAction }
                 MenuItem { text: "Select All"; enabled: false }
                 MenuSeparator {}
-                MenuItem {
-                    text: "Find..."
-                    onTriggered: searchField.forceActiveFocus()
-                }
-                MenuItem {
-                    text: "Find Next"
-                    enabled: searchField.text.trim().length > 0
-                    onTriggered: guiHandler.next_search_result()
-                }
-                MenuItem {
-                    text: "Find Previous"
-                    enabled: searchField.text.trim().length > 0
-                    onTriggered: guiHandler.previous_search_result()
-                }
+                MenuItem { action: findAction }
+                MenuItem { action: findNextAction }
+                MenuItem { action: findPrevAction }
             }
 
             Menu {
                 title: "View"
-
                 MenuItem {
                     text: "Expand All"
                     enabled: false // Requires an expand-all operation in GuiHandler.
                 }
-                MenuItem {
-                    text: "Expand One Level"
-                    enabled: jsonListView.currentIndex >= 0
-                    onTriggered: guiHandler.expand_json_node(jsonListView.currentIndex)
-                }
+                MenuItem { action: expandNodeAction }
                 MenuSeparator {}
                 MenuItem {
                     text: "Collapse All"
                     enabled: false // Requires a collapse-all operation in GuiHandler.
                 }
-                MenuItem {
-                    text: "Collapse Current Node"
-                    enabled: jsonListView.currentIndex >= 0
-                    onTriggered: guiHandler.collapse_json_node(jsonListView.currentIndex)
-                }
+                MenuItem { action: collapseNodeAction }
                 MenuSeparator {}
                 MenuItem { text: "Tree View"; checkable: true; checked: true; enabled: false }
                 MenuItem { text: "Raw JSON View"; checkable: true; enabled: false }
                 MenuSeparator {}
-                MenuItem {
-                    text: "Show JSONPath Bar"
-                    checkable: true
-                    checked: showJsonPathBar
-                    onTriggered: showJsonPathBar = checked
-                }
-                MenuItem {
-                    text: "Show Status Bar"
-                    checkable: true
-                    checked: showStatusBar
-                    onTriggered: showStatusBar = checked
-                }
+                MenuItem { action: toggleJsonPathBarAction }
+                MenuItem { action: toggleStatusBarAction }
                 MenuItem { text: "Show Types"; checkable: true; enabled: false }
                 MenuItem { text: "Word Wrap"; checkable: true; enabled: false }
                 MenuSeparator {}
                 MenuItem { text: "Refresh"; enabled: false }
                 MenuSeparator {}
-                MenuItem {
-                    text: "Full Screen"
-                    onTriggered: window.visibility === Window.FullScreen
-                        ? window.showNormal()
-                        : window.showFullScreen()
-                }
+                MenuItem { action: fullScreenAction }
             }
 
             Menu {
                 title: "Help"
-
-                MenuItem { text: "Documentation"; enabled: false }
-                MenuItem { text: "Keyboard Shortcuts"; enabled: false }
+                MenuItem { action: showShortcutsAction }
                 MenuSeparator {}
-                MenuItem { text: "Report a Bug"; enabled: false }
-                MenuItem { text: "Request a Feature"; enabled: false }
-                MenuItem { text: "GitHub Repository"; enabled: false }
+                MenuItem {
+                    text: "Report a Bug"
+                    onTriggered: Qt.openUrlExternally("https://github.com/xD-saleem/spud/issues")
+                }
+                MenuItem {
+                    text: "Request a Feature"
+                    onTriggered: Qt.openUrlExternally("https://github.com/xD-saleem/spud/issues")
+                }
+                MenuItem {
+                    text: "GitHub Repository"
+                    onTriggered: Qt.openUrlExternally("https://github.com/xD-saleem/spud")
+                }
                 MenuSeparator {}
-                MenuItem { text: "Check for Updates"; enabled: false }
                 MenuItem {
                     text: "About Spud"
                     onTriggered: aboutDialog.open()
@@ -471,6 +632,9 @@ ApplicationWindow {
         }
     }
 
+    // ============================================================================
+    // MAIN CONTENT & STATUS BARS
+    // ============================================================================
     ColumnLayout {
         anchors.fill: parent
         spacing: 0
@@ -696,3 +860,4 @@ ApplicationWindow {
         }
     }
 }
+
