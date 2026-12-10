@@ -109,7 +109,7 @@ jobs:
             --plugin qt \
             --output appimage \
             --create-desktop-file \
-            --icon-file assets/spud.png
+            --icon-file assets/spud-icon.png
           mv *.AppImage dist/Spud-linux-x86_64.AppImage
 
       - name: Upload Artifacts
