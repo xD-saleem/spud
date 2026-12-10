@@ -78,7 +78,7 @@ jobs:
           mkdir deploy-win
           Copy-Item target/${{ matrix.target }}/release/spud.exe deploy-win/
           windeployqt --qmldir qml deploy-win/spud.exe
-          cargo packager --release --target ${{ matrix.target }} --formats nsis,msi
+          cargo packager --release --target ${{ matrix.target }} -c Packager.toml --formats nsis,wix
 
       # --- MACOS: Bundle .app -> run macdeployqt -> build .dmg ---
       - name: Package macOS
