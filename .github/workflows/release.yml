@@ -4,7 +4,7 @@ on:
   push:
     tags:
       - 'v*'
-  workflow_dispatch: # Allows manual test runs from the GitHub Actions tab
+  workflow_dispatch:
 
 env:
   CARGO_TERM_COLOR: always
@@ -21,7 +21,7 @@ jobs:
           - os: macos-15
             target: aarch64-apple-darwin
             qt_arch: clang_64
-          - os: ubuntu-22.04
+          - os: ubuntu-latest
             target: x86_64-unknown-linux-gnu
             qt_arch: linux_gcc_64
 
@@ -36,17 +36,16 @@ jobs:
           targets: ${{ matrix.target }}
 
       - name: Install cargo-packager
-        if: matrix.os != 'ubuntu-22.04'
+        if: matrix.os != 'ubuntu-latest'
         uses: taiki-e/install-action@v2
         with:
           tool: cargo-packager
 
-
       - name: Install Linux Build Dependencies
-        if: matrix.os == 'ubuntu-22.04'
+        if: matrix.os == 'ubuntu-latest'
         run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential libgl1-mesa-dev libxkbcommon-dev
+          sudo apt-get update || true
+          sudo apt-get install -y libgl1-mesa-dev libxkbcommon-dev
 
       - name: Install Qt
         uses: jurplel/install-qt-action@v4
@@ -75,41 +74,59 @@ jobs:
         if: matrix.os == 'windows-latest'
         shell: pwsh
         run: |
-          mkdir deploy-win
+          python -m pip install pillow
+          python -c "from PIL import Image; img = Image.open('assets/spud-icon.png'); img.save('assets/spud.ico', format='ICO', sizes=[(16,16),(32,32),(48,48),(64,64),(128,128),(256,256)])"
+
+          mkdir dist, deploy-win
+          Copy-Item target/${{ matrix.target }}/release/spud.exe dist/
           Copy-Item target/${{ matrix.target }}/release/spud.exe deploy-win/
           windeployqt --qmldir qml deploy-win/spud.exe
           cargo packager --release --target ${{ matrix.target }} -c Packager.toml --formats nsis,wix
+          Remove-Item dist/spud.exe
 
       # --- MACOS: Bundle .app -> run macdeployqt -> build .dmg ---
       - name: Package macOS
         if: matrix.os == 'macos-15'
         run: |
+          mkdir -p dist deploy-win Spud.iconset
+          cp target/${{ matrix.target }}/release/spud dist/spud
+
+          for size in 16 32 128 256 512; do
+            sips -z $size $size assets/spud-icon.png --out Spud.iconset/icon_${size}x${size}.png
+            double=$((size * 2))
+            sips -z $double $double assets/spud-icon.png --out Spud.iconset/icon_${size}x${size}@2x.png
+          done
+          iconutil -c icns Spud.iconset -o assets/spud.icns
+
           cargo packager --release --target ${{ matrix.target }} -c Packager.toml --formats app
+          rm -f dist/spud
           "$QT_ROOT_DIR/bin/macdeployqt" dist/Spud.app -qmldir=qml
           hdiutil create -volname "Spud" -srcfolder dist/Spud.app -ov -format UDZO dist/Spud-macOS-aarch64.dmg
+          rm -rf dist/Spud.app
 
       # --- LINUX: Bundle Qt + QML directly into a portable .AppImage ---
       - name: Install linuxdeploy
-        if: matrix.os == 'ubuntu-22.04'
+        if: matrix.os == 'ubuntu-latest'
         id: linuxdeploy
         uses: miurahr/install-linuxdeploy-action@v1.8.0
         with:
           plugins: qt appimage
 
       - name: Package Linux
-        if: matrix.os == 'ubuntu-22.04'
+        if: matrix.os == 'ubuntu-latest'
         env:
           QMAKE: ${{ env.QT_ROOT_DIR }}/bin/qmake
           QML_SOURCES_PATHS: qml
         run: |
           mkdir -p dist
+          cp assets/spud-icon.png /tmp/spud.png
           ${{ steps.linuxdeploy.outputs.linuxdeploy }} \
             --appdir AppDir \
             --executable target/${{ matrix.target }}/release/spud \
             --plugin qt \
             --output appimage \
             --create-desktop-file \
-            --icon-file assets/spud-icon.png
+            --icon-file /tmp/spud.png
           mv *.AppImage dist/Spud-linux-x86_64.AppImage
 
       - name: Upload Artifacts
@@ -134,4 +151,5 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: artifacts/*
+          generate_release_notes: true
 

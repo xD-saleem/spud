@@ -3,7 +3,7 @@ product-name = "Spud"
 identifier = "com.spud.app"
 version = "0.1.0-alpha.1"
 description = "Spud desktop application"
-icons = ["assets/spud-icon.png"]
+icons = ["assets/spud.icns", "assets/spud.ico", "assets/spud-icon.png"]
 out-dir = "dist"
 resources = ["deploy-win/*"]
 
