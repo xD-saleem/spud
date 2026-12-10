@@ -1,17 +1,17 @@
 name = "spud"
 product-name = "Spud"
 identifier = "com.spud.app"
-version = "0.1.0"
+version = "0.1.0-alpha.1"
 description = "Spud desktop application"
-icons = ["assets/spud-icon.png"]
+icons = ["assets/spud.png"]
 out-dir = "dist"
+resources = ["deploy-win/*"]
 
 [[binaries]]
 path = "spud"
 main = true
 
 [windows]
-resources = ["deploy-win/*"]
 
 [macos]
 frameworks = []
