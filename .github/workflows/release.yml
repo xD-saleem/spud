@@ -37,7 +37,10 @@ jobs:
 
       - name: Install cargo-packager
         if: matrix.os != 'ubuntu-22.04'
-        uses: taiki-e/install-action@cargo-packager
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-packager
+
 
       - name: Install Linux Build Dependencies
         if: matrix.os == 'ubuntu-22.04'
