@@ -1,3 +1,4 @@
+name = "spud"
 product-name = "Spud"
 identifier = "com.spud.app"
 version = "0.1.0"

@@ -84,7 +84,7 @@ jobs:
       - name: Package macOS
         if: matrix.os == 'macos-15'
         run: |
-          cargo packager --release --target ${{ matrix.target }} --formats app
+          cargo packager --release --target ${{ matrix.target }} -c Packager.toml --formats app
           "$QT_ROOT_DIR/bin/macdeployqt" dist/Spud.app -qmldir=qml
           hdiutil create -volname "Spud" -srcfolder dist/Spud.app -ov -format UDZO dist/Spud-macOS-aarch64.dmg
 
