@@ -1,0 +1,134 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch: # Allows manual test runs from the GitHub Actions tab
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build-and-package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            qt_arch: win64_msvc2022_64
+          - os: macos-15
+            target: aarch64-apple-darwin
+            qt_arch: clang_64
+          - os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            qt_arch: linux_gcc_64
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Install cargo-packager
+        if: matrix.os != 'ubuntu-22.04'
+        uses: taiki-e/install-action@cargo-packager
+
+      - name: Install Linux Build Dependencies
+        if: matrix.os == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libgl1-mesa-dev libxkbcommon-dev
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.0'
+          arch: ${{ matrix.qt_arch }}
+          modules: 'qt5compat'
+          cache: true
+
+      - name: Configure Qt Environment (macOS)
+        if: matrix.os == 'macos-15'
+        run: |
+          echo "QMAKE=$QT_ROOT_DIR/bin/qmake" >> "$GITHUB_ENV"
+          echo "QT_VERSION_MAJOR=6" >> "$GITHUB_ENV"
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: release-${{ matrix.os }}-${{ matrix.target }}
+
+      - name: Build release binary
+        run: cargo build --release --target ${{ matrix.target }}
+
+      # --- WINDOWS: Bundle Qt + build .msi / .exe installer ---
+      - name: Package Windows
+        if: matrix.os == 'windows-latest'
+        shell: pwsh
+        run: |
+          mkdir deploy-win
+          Copy-Item target/${{ matrix.target }}/release/spud.exe deploy-win/
+          windeployqt --qmldir qml deploy-win/spud.exe
+          cargo packager --release --target ${{ matrix.target }} --formats nsis,msi
+
+      # --- MACOS: Bundle .app -> run macdeployqt -> build .dmg ---
+      - name: Package macOS
+        if: matrix.os == 'macos-15'
+        run: |
+          cargo packager --release --target ${{ matrix.target }} --formats app
+          "$QT_ROOT_DIR/bin/macdeployqt" dist/Spud.app -qmldir=qml
+          hdiutil create -volname "Spud" -srcfolder dist/Spud.app -ov -format UDZO dist/Spud-macOS-aarch64.dmg
+
+      # --- LINUX: Bundle Qt + QML directly into a portable .AppImage ---
+      - name: Install linuxdeploy
+        if: matrix.os == 'ubuntu-22.04'
+        id: linuxdeploy
+        uses: miurahr/install-linuxdeploy-action@v1.8.0
+        with:
+          plugins: qt appimage
+
+      - name: Package Linux
+        if: matrix.os == 'ubuntu-22.04'
+        env:
+          QMAKE: ${{ env.QT_ROOT_DIR }}/bin/qmake
+          QML_SOURCES_PATHS: qml
+        run: |
+          mkdir -p dist
+          ${{ steps.linuxdeploy.outputs.linuxdeploy }} \
+            --appdir AppDir \
+            --executable target/${{ matrix.target }}/release/spud \
+            --plugin qt \
+            --output appimage \
+            --create-desktop-file \
+            --icon-file assets/spud.png
+          mv *.AppImage dist/Spud-linux-x86_64.AppImage
+
+      - name: Upload Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: installers-${{ matrix.os }}
+          path: dist/*
+
+  create-release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build-and-package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/*
+
