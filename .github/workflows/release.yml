@@ -16,18 +16,25 @@ jobs:
       matrix:
         include:
           - os: windows-latest
+            arch: x86_64
+            appimage_arch: x86_64
             target: x86_64-pc-windows-msvc
             qt_arch: win64_msvc2022_64
           - os: macos-15
+            arch: aarch64
+            appimage_arch: aarch64
             target: aarch64-apple-darwin
             qt_arch: clang_64
           - os: ubuntu-latest
+            arch: x86_64
+            appimage_arch: x86_64
             target: x86_64-unknown-linux-gnu
             qt_arch: linux_gcc_64
           - os: ubuntu-24.04-arm
+            arch: aarch64
+            appimage_arch: aarch64
             target: aarch64-unknown-linux-gnu
             qt_arch: linux_gcc_arm64
-
 
     runs-on: ${{ matrix.os }}
 
@@ -122,63 +129,40 @@ jobs:
 
           rm -rf dist/Spud.app
 
-      - name: Package Linux AppImage
-        if: startsWith(matrix.target, 'x86_64-unknown-linux') || startsWith(matrix.target, 'aarch64-unknown-linux')
+      # --- LINUX: Bundle Qt + build AppImage ---
+      - name: Install linuxdeploy
+        if: runner.os == 'Linux'
+        id: linuxdeploy
+        uses: miurahr/install-linuxdeploy-action@v1.8.0
+        with:
+          plugins: qt appimage
+          arch: ${{ matrix.arch }}
+
+      - name: Package Linux
+        if: runner.os == 'Linux'
         env:
+          ARCH: ${{ matrix.appimage_arch }}
           QMAKE: ${{ env.QT_ROOT_DIR }}/bin/qmake
           QML_SOURCES_PATHS: qml
-          APPIMAGE_EXTRACT_AND_RUN: 1
-      run: |
-        mkdir -p dist
+        run: |
+          rm -rf AppDir dist
+          mkdir -p dist
+          cp assets/spud-icon.png /tmp/spud.png
+          ${{ steps.linuxdeploy.outputs.linuxdeploy }} \
+            --appdir AppDir \
+            --executable target/${{ matrix.target }}/release/spud \
+            --plugin qt \
+            --output appimage \
+            --create-desktop-file \
+            --icon-file /tmp/spud.png
 
-        sudo apt-get update
-        sudo apt-get install -y imagemagick
-
-        convert assets/spud-icon.png -resize 512x512 /tmp/spud.png
-
-        echo "Architecture: ${{ matrix.target }}"
-
-        case "${{ matrix.target }}" in
-          x86_64-unknown-linux-gnu)
-            LINUXDEPLOY_ARCH="x86_64"
-            ;;
-          aarch64-unknown-linux-gnu)
-            LINUXDEPLOY_ARCH="aarch64"
-            ;;
-          *)
-            echo "Unsupported architecture: ${{ matrix.target }}"
-            exit 1
-            ;;
-        esac
-
-        LINUXDEPLOY="./linuxdeploy-${LINUXDEPLOY_ARCH}.AppImage"
-
-        echo "Linuxdeploy: $LINUXDEPLOY"
-
-        wget -q -O "$LINUXDEPLOY" \
-          "https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-${LINUXDEPLOY_ARCH}.AppImage"
-
-        chmod +x "$LINUXDEPLOY"
-
-        "$LINUXDEPLOY" \
-          --appdir AppDir \
-          --executable "target/${{ matrix.target }}/release/spud" \
-          --plugin qt \
-          --output appimage \
-          --create-desktop-file \
-          --icon-file /tmp/spud.png
-
-        if [ "${{ matrix.target }}" = "aarch64-unknown-linux-gnu" ]; then
-          mv *.AppImage dist/Spud-linux-arm64.AppImage
-        else
-          mv *.AppImage dist/Spud-linux-x86_64.AppImage
-        fi
+          mv *.AppImage "dist/Spud-linux-${{ matrix.appimage_arch }}.AppImage"
 
       # --- UPLOAD ---
       - name: Upload Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: spud-${{ matrix.os }}
+          name: spud-${{ matrix.os }}-${{ matrix.target }}
           path: dist/*
           if-no-files-found: error
 
@@ -200,4 +184,3 @@ jobs:
         with:
           files: artifacts/*
           generate_release_notes: true
-
