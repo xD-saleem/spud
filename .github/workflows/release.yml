@@ -77,20 +77,20 @@ jobs:
           python -m pip install pillow
           python -c "from PIL import Image; img = Image.open('assets/spud-icon.png'); img.save('assets/spud.ico', format='ICO', sizes=[(16,16),(32,32),(48,48),(64,64),(128,128),(256,256)])"
 
-          mkdir dist, deploy-win
-          Copy-Item target/${{ matrix.target }}/release/spud.exe dist/
-          Copy-Item target/${{ matrix.target }}/release/spud.exe deploy-win/
+          New-Item -ItemType Directory -Force -Path dist, deploy-win | Out-Null
+          Copy-Item "target/${{ matrix.target }}/release/spud.exe" dist/
+          Copy-Item "target/${{ matrix.target }}/release/spud.exe" deploy-win/
           windeployqt --qmldir qml deploy-win/spud.exe
           Remove-Item deploy-win/spud.exe
 
-          # Remove empty directories (such as empty plugin folders like generic/) that cause NSIS File directives to fail
+          # Remove empty directories before packaging ONLY if Packager.toml does not reference them
           Get-ChildItem -Path deploy-win -Directory -Recurse |
             Sort-Object { $_.FullName.Length } -Descending |
             Where-Object { @(Get-ChildItem -LiteralPath $_.FullName -Force).Count -eq 0 } |
             Remove-Item -Force
 
           cargo packager --release --target ${{ matrix.target }} -c Packager.toml --formats nsis,wix
-          Remove-Item dist/spud.exe
+          Remove-Item dist/spud.exe -ErrorAction SilentlyContinue      # --- MACOS: Bundle .app -> run macdeployqt -> build .dmg ---
       # --- MACOS: Bundle .app -> run macdeployqt -> build .dmg ---
       - name: Package macOS
         if: matrix.os == 'macos-15'
