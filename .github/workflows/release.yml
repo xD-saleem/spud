@@ -134,7 +134,8 @@ jobs:
           # Resize icon to a supported resolution
           sudo apt-get update
           sudo apt-get install -y imagemagick
-          magick assets/spud-icon.png -resize 512x512 /tmp/spud.png
+
+          convert assets/spud-icon.png -resize 512x512 /tmp/spud.png
 
           ${{ steps.linuxdeploy.outputs.linuxdeploy }} \
             --appdir AppDir \
