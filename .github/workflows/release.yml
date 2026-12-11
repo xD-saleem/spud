@@ -122,6 +122,7 @@ jobs:
 
           rm -rf dist/Spud.app
 
+      
       # --- LINUX: Bundle Qt + QML directly into a portable .AppImage ---
       - name: Install linuxdeploy
         if: matrix.target == 'x86_64-unknown-linux-gnu'
@@ -137,7 +138,12 @@ jobs:
           QML_SOURCES_PATHS: qml
         run: |
           mkdir -p dist
-          cp assets/spud-icon.png /tmp/spud.png
+
+          # Resize icon to a supported resolution
+          sudo apt-get update
+          sudo apt-get install -y imagemagick
+          magick assets/spud-icon.png -resize 512x512 /tmp/spud.png
+
           ${{ steps.linuxdeploy.outputs.linuxdeploy }} \
             --appdir AppDir \
             --executable target/${{ matrix.target }}/release/spud \
