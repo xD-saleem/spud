@@ -131,14 +131,12 @@ jobs:
         run: |
           mkdir -p dist
 
-          # Resize icon to a supported resolution
           sudo apt-get update
           sudo apt-get install -y imagemagick
 
           convert assets/spud-icon.png -resize 512x512 /tmp/spud.png
 
-          INUXDEPLOY="${{ steps.linuxdeploy.outputs.linuxdeploy }}"
-
+          echo "Architecture: ${{ matrix.target }}"
           echo "Linuxdeploy: $LINUXDEPLOY"
 
           if [ -z "$LINUXDEPLOY" ]; then
@@ -146,7 +144,8 @@ jobs:
             exit 1
           fi
 
-          "$LINUXDEPLOY" --appdir AppDir \
+          "$LINUXDEPLOY" \
+            --appdir AppDir \
             --executable "target/${{ matrix.target }}/release/spud" \
             --plugin qt \
             --output appimage \
@@ -158,7 +157,6 @@ jobs:
           else
             mv *.AppImage dist/Spud-linux-x86_64.AppImage
           fi
-
 
       # --- UPLOAD ---
       - name: Upload Artifacts
