@@ -81,9 +81,16 @@ jobs:
           Copy-Item target/${{ matrix.target }}/release/spud.exe dist/
           Copy-Item target/${{ matrix.target }}/release/spud.exe deploy-win/
           windeployqt --qmldir qml deploy-win/spud.exe
+          Remove-Item deploy-win/spud.exe
+
+          # Remove empty directories (such as empty plugin folders like generic/) that cause NSIS File directives to fail
+          Get-ChildItem -Path deploy-win -Directory -Recurse |
+            Sort-Object { $_.FullName.Length } -Descending |
+            Where-Object { @(Get-ChildItem -LiteralPath $_.FullName -Force).Count -eq 0 } |
+            Remove-Item -Force
+
           cargo packager --release --target ${{ matrix.target }} -c Packager.toml --formats nsis,wix
           Remove-Item dist/spud.exe
-
       # --- MACOS: Bundle .app -> run macdeployqt -> build .dmg ---
       - name: Package macOS
         if: matrix.os == 'macos-15'
