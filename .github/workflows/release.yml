@@ -136,7 +136,6 @@ jobs:
         uses: miurahr/install-linuxdeploy-action@v1.8.0
         with:
           plugins: qt appimage
-          arch: ${{ matrix.arch }}
 
       - name: Package Linux
         if: runner.os == 'Linux'
