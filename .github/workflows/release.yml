@@ -128,35 +128,51 @@ jobs:
           QMAKE: ${{ env.QT_ROOT_DIR }}/bin/qmake
           QML_SOURCES_PATHS: qml
           APPIMAGE_EXTRACT_AND_RUN: 1
-        run: |
-          mkdir -p dist
+      run: |
+        mkdir -p dist
 
-          sudo apt-get update
-          sudo apt-get install -y imagemagick
+        sudo apt-get update
+        sudo apt-get install -y imagemagick
 
-          convert assets/spud-icon.png -resize 512x512 /tmp/spud.png
+        convert assets/spud-icon.png -resize 512x512 /tmp/spud.png
 
-          echo "Architecture: ${{ matrix.target }}"
-          echo "Linuxdeploy: $LINUXDEPLOY"
+        echo "Architecture: ${{ matrix.target }}"
 
-          if [ -z "$LINUXDEPLOY" ]; then
-            echo "ERROR: linuxdeploy path is empty"
+        case "${{ matrix.target }}" in
+          x86_64-unknown-linux-gnu)
+            LINUXDEPLOY_ARCH="x86_64"
+            ;;
+          aarch64-unknown-linux-gnu)
+            LINUXDEPLOY_ARCH="aarch64"
+            ;;
+          *)
+            echo "Unsupported architecture: ${{ matrix.target }}"
             exit 1
-          fi
+            ;;
+        esac
 
-          "$LINUXDEPLOY" \
-            --appdir AppDir \
-            --executable "target/${{ matrix.target }}/release/spud" \
-            --plugin qt \
-            --output appimage \
-            --create-desktop-file \
-            --icon-file /tmp/spud.png
+        LINUXDEPLOY="./linuxdeploy-${LINUXDEPLOY_ARCH}.AppImage"
 
-          if [ "${{ matrix.target }}" = "aarch64-unknown-linux-gnu" ]; then
-            mv *.AppImage dist/Spud-linux-arm64.AppImage
-          else
-            mv *.AppImage dist/Spud-linux-x86_64.AppImage
-          fi
+        echo "Linuxdeploy: $LINUXDEPLOY"
+
+        wget -q -O "$LINUXDEPLOY" \
+          "https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-${LINUXDEPLOY_ARCH}.AppImage"
+
+        chmod +x "$LINUXDEPLOY"
+
+        "$LINUXDEPLOY" \
+          --appdir AppDir \
+          --executable "target/${{ matrix.target }}/release/spud" \
+          --plugin qt \
+          --output appimage \
+          --create-desktop-file \
+          --icon-file /tmp/spud.png
+
+        if [ "${{ matrix.target }}" = "aarch64-unknown-linux-gnu" ]; then
+          mv *.AppImage dist/Spud-linux-arm64.AppImage
+        else
+          mv *.AppImage dist/Spud-linux-x86_64.AppImage
+        fi
 
       # --- UPLOAD ---
       - name: Upload Artifacts
