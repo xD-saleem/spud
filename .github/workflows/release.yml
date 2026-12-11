@@ -83,14 +83,15 @@ jobs:
           windeployqt --qmldir qml deploy-win/spud.exe
           Remove-Item deploy-win/spud.exe
 
-          # Remove empty directories before packaging ONLY if Packager.toml does not reference them
           Get-ChildItem -Path deploy-win -Directory -Recurse |
             Sort-Object { $_.FullName.Length } -Descending |
             Where-Object { @(Get-ChildItem -LiteralPath $_.FullName -Force).Count -eq 0 } |
             Remove-Item -Force
 
+          Get-ChildItem -Path deploy-win -Recurse -Force
           cargo packager --release --target ${{ matrix.target }} -c Packager.toml --formats nsis,wix
-          Remove-Item dist/spud.exe -ErrorAction SilentlyContinue      # --- MACOS: Bundle .app -> run macdeployqt -> build .dmg ---
+          Remove-Item dist/spud.exe -ErrorAction SilentlyContinue
+
       # --- MACOS: Bundle .app -> run macdeployqt -> build .dmg ---
       - name: Package macOS
         if: matrix.os == 'macos-15'
