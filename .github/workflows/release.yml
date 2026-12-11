@@ -122,20 +122,12 @@ jobs:
 
           rm -rf dist/Spud.app
 
-      
-      # --- LINUX: Bundle Qt + QML directly into a portable .AppImage ---
-      - name: Install linuxdeploy
-        if: matrix.target == 'x86_64-unknown-linux-gnu'
-        id: linuxdeploy
-        uses: miurahr/install-linuxdeploy-action@v1.8.0
-        with:
-          plugins: qt appimage
-
-      - name: Package Linux x86_64
-        if: matrix.target == 'x86_64-unknown-linux-gnu'
+      - name: Package Linux AppImage
+        if: startsWith(matrix.target, 'x86_64-unknown-linux') || startsWith(matrix.target, 'aarch64-unknown-linux')
         env:
           QMAKE: ${{ env.QT_ROOT_DIR }}/bin/qmake
           QML_SOURCES_PATHS: qml
+          APPIMAGE_EXTRACT_AND_RUN: 1
         run: |
           mkdir -p dist
 
@@ -152,21 +144,12 @@ jobs:
             --create-desktop-file \
             --icon-file /tmp/spud.png
 
-          mv *.AppImage dist/Spud-linux-x86_64.AppImage
+          if [ "${{ matrix.target }}" = "aarch64-unknown-linux-gnu" ]; then
+            mv *.AppImage dist/Spud-linux-arm64.AppImage
+          else
+            mv *.AppImage dist/Spud-linux-x86_64.AppImage
+          fi
 
-      # --- LINUX ARM64: TAR.GZ ---
-      - name: Package Linux ARM64
-        if: matrix.target == 'aarch64-unknown-linux-gnu'
-        run: |
-          mkdir -p dist/Spud-linux-arm64
-
-          cp target/${{ matrix.target }}/release/spud dist/Spud-linux-arm64/
-
-          cp -r qml dist/Spud-linux-arm64/
-          cp assets/spud-icon.png dist/Spud-linux-arm64/
-
-          tar -czf dist/Spud-linux-arm64.tar.gz \
-            -C dist Spud-linux-arm64
 
       # --- UPLOAD ---
       - name: Upload Artifacts
