@@ -137,9 +137,17 @@ jobs:
 
           convert assets/spud-icon.png -resize 512x512 /tmp/spud.png
 
-          ${{ steps.linuxdeploy.outputs.linuxdeploy }} \
-            --appdir AppDir \
-            --executable target/${{ matrix.target }}/release/spud \
+          INUXDEPLOY="${{ steps.linuxdeploy.outputs.linuxdeploy }}"
+
+          echo "Linuxdeploy: $LINUXDEPLOY"
+
+          if [ -z "$LINUXDEPLOY" ]; then
+            echo "ERROR: linuxdeploy path is empty"
+            exit 1
+          fi
+
+          "$LINUXDEPLOY" --appdir AppDir \
+            --executable "target/${{ matrix.target }}/release/spud" \
             --plugin qt \
             --output appimage \
             --create-desktop-file \
