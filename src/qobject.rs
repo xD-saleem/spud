@@ -143,6 +143,10 @@ mod qobject {
         fn search_position_changed(self: Pin<&mut Self>, current: i32, total: i32);
 
         #[qsignal]
+        #[cxx_name = "errorLoaded"]
+        fn error_loaded(self: Pin<&mut Self>, error: QString);
+
+        #[qsignal]
         #[cxx_name = "fileLoaded"]
         fn file_loaded(self: Pin<&mut Self>, size: usize, duration_loaded_str: QString);
 
@@ -164,8 +168,9 @@ impl qobject::GuiHandler {
 
         let res = self.as_mut().rust_mut().load_file(path.to_string());
         if let Err(err) = res {
-            //TODO some errors here.
-            panic!("Failed to load file: {}", err);
+            println!("error {}", err);
+            self.as_mut().error_loaded(QString::from(&err));
+            return;
         }
 
         let file_size = self.as_mut().rust_mut().get_file_size();

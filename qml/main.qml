@@ -287,6 +287,87 @@ ApplicationWindow {
         }
     }
 
+    Dialog {
+        id: errorDialog
+        title: "Error"
+        modal: true
+        anchors.centerIn: parent
+        width: Math.min(parent.width * 0.85, 460)
+        standardButtons: Dialog.Ok
+
+        property string errorMessage: "An unexpected error occurred."
+        property string errorDetails: ""
+
+        function showError(msg, details = "", customTitle = "Error") {
+            title = customTitle
+            errorMessage = msg
+            errorDetails = details
+            detailsArea.visible = false
+            open()
+        }
+
+        contentItem: ColumnLayout {
+            spacing: 12
+
+            RowLayout {
+                spacing: 12
+                Layout.fillWidth: true
+
+                Rectangle {
+                    width: 32
+                    height: 32
+                    radius: 16
+                    color: "#d32f2f"
+                    Layout.alignment: Qt.AlignTop
+
+                    Label {
+                        text: "!"
+                        color: "white"
+                        font.bold: true
+                        font.pixelSize: 18
+                        anchors.centerIn: parent
+                    }
+                }
+
+                Label {
+                    text: errorDialog.errorMessage
+                    wrapMode: Text.WordWrap
+                    Layout.fillWidth: true
+                    font.pixelSize: 14
+                }
+            }
+
+            Label {
+                visible: errorDialog.errorDetails.length > 0
+                text: detailsArea.visible ? "Hide Details ▲" : "Show Details ▼"
+                color: palette.link
+                font.pixelSize: 12
+
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: detailsArea.visible = !detailsArea.visible
+                }
+            }
+
+            ScrollView {
+                id: detailsArea
+                visible: false
+                Layout.fillWidth: true
+                Layout.preferredHeight: 110
+
+                TextArea {
+                    text: errorDialog.errorDetails
+                    readOnly: true
+                    selectByMouse: true
+                    wrapMode: TextEdit.Wrap
+                    font.family: "monospace"
+                    font.pixelSize: 11
+                }
+            }
+        }
+    }
+
     Timer {
         id: searchTimer
         interval: 20
@@ -687,6 +768,10 @@ ApplicationWindow {
                             return (bytes / (1024 * 1024 * 1024)).toFixed(2) + " GB"
 
                         return (bytes / (1024 * 1024 * 1024 * 1024)).toFixed(2) + " TB"
+                    }
+
+                    function onErrorLoaded(errMessage) {
+                        errorDialog.showError(errMessage, errMessage, "Unable to open file")
                     }
                 }
 
