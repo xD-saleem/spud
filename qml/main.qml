@@ -12,15 +12,22 @@ ApplicationWindow {
     visible: true
     width: 1300
     height: 820
-    title: "Spud"
+    title: "Spud — JSON Explorer"
 
     property bool isDarkMode: false
-    color: isDarkMode ? "#1e1e1e" : "#f5f5f5"
+    readonly property color surface: isDarkMode ? "#171a21" : "#ffffff"
+    readonly property color canvas: isDarkMode ? "#11141a" : "#f4f6fa"
+    readonly property color toolbarSurface: isDarkMode ? "#1b2029" : "#ffffff"
+    readonly property color primaryText: isDarkMode ? "#e6eaf2" : "#202938"
+    readonly property color secondaryText: isDarkMode ? "#9aa6b8" : "#748096"
+    readonly property color subtleBorder: isDarkMode ? "#2a3240" : "#e5eaf1"
+    readonly property color accent: isDarkMode ? "#83a9ff" : "#4263eb"
+    color: canvas
 
     property string selectedJson: ""
     property string activeJsonPath: "$"
-    property string fileSizeString: "Size: ---"
-    property string loadTimeString: "Load: ---"
+    property string fileSizeString: "SIZE  —"
+    property string loadTimeString: "LOAD  —"
     property bool showJsonPathBar: true
     property bool showStatusBar: true
 
@@ -515,108 +522,149 @@ ApplicationWindow {
 
         ToolBar {
             width: parent.width
-            height: 40
+            height: 58
+            padding: 0
 
             background: Rectangle {
-                color: isDarkMode ? "#252526" : "#e0e0e0"
+                color: toolbarSurface
+                border.color: subtleBorder
+                border.width: 1
             }
 
             RowLayout {
                 anchors.fill: parent
-                anchors.leftMargin: 8
-                anchors.rightMargin: 8
-                spacing: 6
+                anchors.leftMargin: 18
+                anchors.rightMargin: 18
+                spacing: 10
+
+                RowLayout {
+                    spacing: 9
+                    Layout.rightMargin: 8
+
+                    Rectangle {
+                        width: 30
+                        height: 30
+                        radius: 9
+                        color: accent
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: "s"
+                            color: "white"
+                            font.pixelSize: 21
+                            font.bold: true
+                            font.family: "sans-serif"
+                        }
+                    }
+
+                    ColumnLayout {
+                        spacing: 0
+                        Text {
+                            text: "spud"
+                            color: primaryText
+                            font.pixelSize: 15
+                            font.bold: true
+                        }
+                        Text {
+                            text: "JSON EXPLORER"
+                            color: secondaryText
+                            font.pixelSize: 8
+                            font.letterSpacing: 1.2
+                        }
+                    }
+                }
+
+                Rectangle {
+                    Layout.preferredWidth: 1
+                    Layout.preferredHeight: 28
+                    color: subtleBorder
+                }
 
                 ToolButton {
                     id: caseInsensitiveButton
-
                     text: "Aa"
-                    implicitWidth: 36
-                    implicitHeight: 28
                     checkable: true
-
+                    implicitWidth: 34
+                    implicitHeight: 34
+                    ToolTip.visible: hovered
+                    ToolTip.text: "Case insensitive search"
                     contentItem: Text {
                         text: caseInsensitiveButton.text
-                        color: isDarkMode ? "#ffffff" : "#111111"
+                        color: caseInsensitiveButton.checked ? accent : secondaryText
+                        font.pixelSize: 13
+                        font.bold: true
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
                     }
-
                     background: Rectangle {
+                        radius: 8
                         color: caseInsensitiveButton.checked
-                            ? (isDarkMode ? "#094771" : "#007acc")
-                            : (caseInsensitiveButton.hovered
-                               ? (isDarkMode ? "#2a2d2e" : "#d0d0d0")
-                               : "transparent")
-                        radius: 3
+                            ? (isDarkMode ? "#263653" : "#edf2ff")
+                            : caseInsensitiveButton.hovered ? canvas : "transparent"
                     }
-
                     onClicked: guiHandler.toggle_case_insensitive(checked)
                 }
 
                 ToolButton {
                     id: regexButton
-
                     text: ".*"
-                    implicitWidth: 36
-                    implicitHeight: 28
                     checkable: true
-
+                    implicitWidth: 34
+                    implicitHeight: 34
+                    ToolTip.visible: hovered
+                    ToolTip.text: "Regular expression search"
                     contentItem: Text {
                         text: regexButton.text
-                        color: isDarkMode ? "#ffffff" : "#111111"
+                        color: regexButton.checked ? accent : secondaryText
+                        font.pixelSize: 13
+                        font.bold: true
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
                     }
-
                     background: Rectangle {
+                        radius: 8
                         color: regexButton.checked
-                            ? (isDarkMode ? "#094771" : "#007acc")
-                            : (regexButton.hovered
-                               ? (isDarkMode ? "#2a2d2e" : "#d0d0d0")
-                               : "transparent")
-                        radius: 3
+                            ? (isDarkMode ? "#263653" : "#edf2ff")
+                            : regexButton.hovered ? canvas : "transparent"
                     }
                 }
 
                 TextField {
                     id: searchField
-
                     Layout.fillWidth: true
-                    implicitHeight: 28
-                    placeholderText: "Search..."
-                    color: isDarkMode ? "#d4d4d4" : "#111111"
-                    placeholderTextColor: isDarkMode ? "#858585" : "#666666"
+                    Layout.maximumWidth: 760
+                    implicitHeight: 36
+                    placeholderText: "Search keys and values…"
+                    color: primaryText
+                    placeholderTextColor: secondaryText
                     selectByMouse: true
+                    leftPadding: 13
+                    rightPadding: 12
+                    font.pixelSize: 13
 
                     property bool hasSearched: false
                     property string lastSearchText: ""
 
                     background: Rectangle {
-                        color: isDarkMode ? "#3c3c3c" : "#ffffff"
-                        border.color: isDarkMode ? "transparent" : "#cccccc"
-                        radius: 3
+                        color: isDarkMode ? "#111720" : "#f6f8fc"
+                        border.color: searchField.activeFocus ? accent : subtleBorder
+                        border.width: searchField.activeFocus ? 1.5 : 1
+                        radius: 10
                     }
 
                     onTextChanged: {
                         if (text !== lastSearchText)
                             hasSearched = false
                     }
-
                     onAccepted: {
                         const query = text.trim()
-
                         if (query.length === 0)
                             return
-
                         if (!hasSearched || query !== lastSearchText) {
                             searchTimer.stop()
-
                             guiHandler.search_keyword(query)
-
                             lastSearchText = query
                             hasSearched = true
-
                             searchTimer.start()
                         } else {
                             guiHandler.next_search_result()
@@ -625,88 +673,77 @@ ApplicationWindow {
                 }
 
                 ToolButton {
-                    text: "<"
+                    text: "‹"
                     implicitWidth: 32
-                    implicitHeight: 28
-
+                    implicitHeight: 34
                     ToolTip.visible: hovered
-                    ToolTip.text: "Previous search result"
-
+                    ToolTip.text: "Previous result"
                     contentItem: Text {
-                        text: parent.text
-                        color: isDarkMode ? "#ffffff" : "#111111"
+                        text: "‹"
+                        color: secondaryText
+                        font.pixelSize: 23
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
                     }
-
                     background: Rectangle {
-                        color: parent.hovered
-                            ? (isDarkMode ? "#2a2d2e" : "#d0d0d0")
-                            : "transparent"
-                        radius: 3
+                        radius: 8
+                        color: parent.hovered ? canvas : "transparent"
                     }
-
                     onClicked: guiHandler.previous_search_result()
                 }
 
                 ToolButton {
-                    text: ">"
+                    text: "›"
                     implicitWidth: 32
-                    implicitHeight: 28
-
+                    implicitHeight: 34
                     ToolTip.visible: hovered
-                    ToolTip.text: "Next search result"
-
+                    ToolTip.text: "Next result"
                     contentItem: Text {
-                        text: parent.text
-                        color: isDarkMode ? "#ffffff" : "#111111"
+                        text: "›"
+                        color: secondaryText
+                        font.pixelSize: 23
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
                     }
-
                     background: Rectangle {
-                        color: parent.hovered
-                            ? (isDarkMode ? "#2a2d2e" : "#d0d0d0")
-                            : "transparent"
-                        radius: 3
+                        radius: 8
+                        color: parent.hovered ? canvas : "transparent"
                     }
-
                     onClicked: guiHandler.next_search_result()
                 }
 
-                Text {
-                    id: searchPosition
-
-                    Layout.preferredWidth: 55
-                    text: "0/0"
-                    color: isDarkMode ? "#cccccc" : "#333333"
-                    font.pixelSize: 12
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
+                Rectangle {
+                    Layout.preferredWidth: 66
+                    Layout.preferredHeight: 28
+                    radius: 8
+                    color: isDarkMode ? "#252d3a" : "#f0f3f8"
+                    Text {
+                        id: searchPosition
+                        anchors.centerIn: parent
+                        text: "0/0"
+                        color: secondaryText
+                        font.pixelSize: 11
+                        font.family: "monospace"
+                    }
                 }
 
                 ToolButton {
-                    text: isDarkMode ? "🌙" : "☀️"
                     implicitWidth: 36
-                    implicitHeight: 28
-
+                    implicitHeight: 36
+                    text: isDarkMode ? "☀" : "☾"
                     ToolTip.visible: hovered
-                    ToolTip.text: "Toggle Dark/Light Mode"
-
+                    ToolTip.text: "Switch to " + (isDarkMode ? "light" : "dark") + " theme"
                     contentItem: Text {
                         text: parent.text
-                        color: isDarkMode ? "#ffffff" : "#111111"
+                        color: primaryText
+                        font.pixelSize: 19
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
                     }
-
                     background: Rectangle {
-                        color: parent.hovered
-                            ? (isDarkMode ? "#2a2d2e" : "#d0d0d0")
-                            : "transparent"
-                        radius: 3
+                        radius: 9
+                        color: parent.hovered ? canvas : "transparent"
                     }
-
                     onClicked: isDarkMode = !isDarkMode
                 }
             }
@@ -723,7 +760,7 @@ ApplicationWindow {
         Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            color: isDarkMode ? "#1e1e1e" : "#ffffff"
+            color: canvas
 
             ListView {
                 id: jsonListView
@@ -753,8 +790,8 @@ ApplicationWindow {
 
                     function onFileLoaded(fileSize, duration) {
                         console.log("ON FILE LOADED:", fileSize, duration)
-                        fileSizeString = "Size: " + formatFileSize(fileSize)
-                        loadTimeString = "Loaded in " + duration
+                        fileSizeString = "SIZE  " + formatFileSize(fileSize)
+                        loadTimeString = "LOADED IN  " + duration
                     }
 
                     function formatFileSize(bytes) {
@@ -791,25 +828,29 @@ ApplicationWindow {
                     required property string highlightedLabel
 
                     width: jsonListView.width
-                    height: 26
+                    height: 30
+                    color: ListView.isCurrentItem
+                        ? (isDarkMode ? "#202d43" : "#edf2ff")
+                        : (searchHit
+                           ? (isDarkMode ? "#3b3420" : "#fff6d9")
+                           : "transparent")
 
-                    color: searchHit
-                        ? (isDarkMode ? "#37373d" : "#d6d6d6")
-                        : (ListView.isCurrentItem
-                           ? (isDarkMode ? "#2a2d2e" : "#cce4f7")
-                           : (isDarkMode
-                              ? "transparent"
-                              : (index % 2 === 0 ? "#ffffff" : "#f7fbff")))
+                    Rectangle {
+                        width: 3
+                        height: parent.height - 8
+                        radius: 2
+                        anchors.left: parent.left
+                        anchors.leftMargin: 2
+                        anchors.verticalCenter: parent.verticalCenter
+                        color: ListView.isCurrentItem ? accent : "transparent"
+                    }
 
-                    // Row selection is handled separately from expansion.
                     TapHandler {
                         acceptedButtons: Qt.LeftButton | Qt.RightButton
-
                         onTapped: function(eventPoint, button) {
                             jsonListView.currentIndex = index
                             activeJsonPath = guiHandler.get_path(index)
                             selectedJson = displayLabel
-
                             if (button === Qt.RightButton)
                                 rowContextMenu.popup()
                         }
@@ -817,31 +858,75 @@ ApplicationWindow {
 
                     RowLayout {
                         anchors.fill: parent
-                        spacing: 4
+                        anchors.leftMargin: 8
+                        anchors.rightMargin: 12
+                        spacing: 0
 
-                        Item {
-                            Layout.preferredWidth: 12 + depth * 16
+                        Text {
+                            Layout.preferredWidth: 42
                             Layout.fillHeight: true
+                            text: (index + 1).toLocaleString(Qt.locale(), 'f', 0)
+                            color: ListView.isCurrentItem
+                                ? accent
+                                : (isDarkMode ? "#657187" : "#a0aabd")
+                            font.family: "monospace"
+                            font.pixelSize: 11
+                            font.weight: ListView.isCurrentItem ? Font.DemiBold : Font.Normal
+                            horizontalAlignment: Text.AlignRight
+                            verticalAlignment: Text.AlignVCenter
+                        }
+
+                        Rectangle {
+                            Layout.preferredWidth: 1
+                            Layout.fillHeight: true
+                            Layout.leftMargin: 12
+                            Layout.rightMargin: 12
+                            color: isDarkMode ? "#2a3240" : "#e9edf3"
                         }
 
                         Item {
-                            Layout.preferredWidth: 18
+                            Layout.preferredWidth: depth * 19
                             Layout.fillHeight: true
-
-                            Text {
-                                anchors.centerIn: parent
-                                text: hasChildren
-                                    ? (expanded ? "▾" : "▸")
-                                    : ""
-                                color: isDarkMode ? "#858585" : "#555555"
-                                font.pixelSize: 12
+                            Repeater {
+                                model: depth
+                                delegate: Rectangle {
+                                    required property int index
+                                    x: index * 19 + 8
+                                    width: 1
+                                    height: parent.height
+                                    color: isDarkMode ? "#303949" : "#e8edf4"
+                                }
                             }
+                        }
 
-                            TapHandler {
+                        Item {
+                            Layout.preferredWidth: 22
+                            Layout.fillHeight: true
+                            Rectangle {
+                                anchors.centerIn: parent
+                                width: 17
+                                height: 17
+                                radius: 5
+                                visible: hasChildren
+                                color: expandArea.containsMouse
+                                    ? (isDarkMode ? "#35445c" : "#e3eaff")
+                                    : "transparent"
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: expanded ? "−" : "+"
+                                    color: secondaryText
+                                    font.pixelSize: 13
+                                    font.bold: true
+                                }
+                            }
+                            MouseArea {
+                                id: expandArea
+                                anchors.fill: parent
+                                hoverEnabled: true
                                 enabled: hasChildren
-                                acceptedButtons: Qt.LeftButton
-
-                                onTapped: {
+                                onClicked: {
+                                    jsonListView.currentIndex = index
+                                    activeJsonPath = guiHandler.get_path(index)
                                     if (expanded)
                                         guiHandler.collapse_json_node(index)
                                     else
@@ -853,12 +938,11 @@ ApplicationWindow {
                         Text {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
-
                             text: highlightedLabel
                             textFormat: Text.RichText
-                            font.family: "Consolas"
+                            font.family: "monospace"
                             font.pixelSize: 13
-                            color: isDarkMode ? "#d4d4d4" : "#111111"
+                            color: primaryText
                             elide: Text.ElideRight
                             verticalAlignment: Text.AlignVCenter
                         }
@@ -866,23 +950,17 @@ ApplicationWindow {
 
                     Menu {
                         id: rowContextMenu
-
                         MenuItem {
                             text: "Copy Key"
-                            onTriggered:
-                                guiHandler.copy_text_to_clipboard(false, index)
+                            onTriggered: guiHandler.copy_text_to_clipboard(false, index)
                         }
-
                         MenuItem {
                             text: "Copy Value"
-                            onTriggered:
-                                guiHandler.copy_text_to_clipboard(true, index)
+                            onTriggered: guiHandler.copy_text_to_clipboard(true, index)
                         }
-
                         MenuItem {
                             text: "Copy Path"
-                            onTriggered:
-                                guiHandler.copy_path_to_clipboard(index)
+                            onTriggered: guiHandler.copy_path_to_clipboard(index)
                         }
                     }
                 }
@@ -893,20 +971,20 @@ ApplicationWindow {
         Rectangle {
             visible: showJsonPathBar
             Layout.fillWidth: true
-            height: 24
-            color: isDarkMode ? "#181818" : "#f0f0f0"
-            border.color: isDarkMode ? "#2d2d2d" : "#cccccc"
+            height: 34
+            color: toolbarSurface
+            border.color: subtleBorder
             border.width: 1
 
             Text {
                 anchors.left: parent.left
-                anchors.leftMargin: 10
+                anchors.leftMargin: 16
                 anchors.verticalCenter: parent.verticalCenter
 
-                text: activeJsonPath
-                color: isDarkMode ? "#9cdcfe" : "#005cc5"
-                font.family: "Consolas"
-                font.pixelSize: 12
+                text: "PATH  " + activeJsonPath
+                color: accent
+                font.family: "monospace"
+                font.pixelSize: 11
                 elide: Text.ElideMiddle
                 width: parent.width - 20
             }
@@ -916,18 +994,20 @@ ApplicationWindow {
         Rectangle {
             visible: showStatusBar
             Layout.fillWidth: true
-            height: 24
-            color: isDarkMode ? "#007acc" : "#eaeaea"
+            height: 32
+            color: toolbarSurface
+            border.color: subtleBorder
+            border.width: 1
 
             RowLayout {
                 anchors.fill: parent
-                anchors.leftMargin: 10
-                anchors.rightMargin: 10
+                anchors.leftMargin: 16
+                anchors.rightMargin: 16
 
                 Text {
                     text: fileSizeString
-                    color: isDarkMode ? "#ffffff" : "#333333"
-                    font.pixelSize: 12
+                    color: secondaryText
+                    font.pixelSize: 11
                     verticalAlignment: Text.AlignVCenter
                 }
 
@@ -937,8 +1017,8 @@ ApplicationWindow {
 
                 Text {
                     text: loadTimeString
-                    color: isDarkMode ? "#ffffff" : "#333333"
-                    font.pixelSize: 12
+                    color: secondaryText
+                    font.pixelSize: 11
                     verticalAlignment: Text.AlignVCenter
                 }
             }
