@@ -4,6 +4,8 @@
 
 Spud is a performance-focused JSON viewer designed to make exploring large JSON files fast and effortless. Built with Rust and Qt/QML, it aims to deliver a responsive experience without getting mashed under the weight of huge datasets.
 
+I originally wrote a similar application in C++, but wanted to explore something different. Spud gave me the opportunity to experiment with Rust and its interoperability with Qt through CXX-Qt, while building something practical along the way.
+
 Whether you're inspecting a tiny configuration file or digging through gigabytes of JSON, Spud is ready to tackle the lot.
 
 **Big files. Small footprint. Pure potato power.**
@@ -27,7 +29,6 @@ Spud takes a different approach to handling JSON:
 - **Memory mapping** – Uses `mmap` to access file contents without copying the entire file into an application-managed buffer.
 - **Lazy node discovery** – Discovers the children of objects and arrays when they're expanded, rather than building the entire JSON tree upfront.
 - **Byte offsets** – Nodes reference positions in the original file, allowing keys and values to be accessed directly.
-- **Background search** – Search runs on a separate thread, keeping the main application responsive.
 - **Efficient matching** – Uses Aho-Corasick for case-insensitive keyword searches and byte-oriented matching for case-sensitive searches.
 
 Less loading, less overhead, more digging.
