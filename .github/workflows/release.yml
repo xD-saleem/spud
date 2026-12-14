@@ -35,7 +35,7 @@ jobs:
             appimage_arch: aarch64
             target: aarch64-unknown-linux-gnu
             qt_arch: linux_gcc_arm64
-          - os: macos-13
+          - os: macos-15-intel
             arch: x86_64
             appimage_arch: x86_64
             target: x86_64-apple-darwin
