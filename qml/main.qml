@@ -559,19 +559,14 @@ ApplicationWindow {
 
                     ColumnLayout {
                         spacing: 0
-                        Text {
-                            text: "spud"
-                            color: primaryText
-                            font.pixelSize: 15
-                            font.bold: true
-                        }
-                        Text {
-                            text: "JSON EXPLORER"
-                            color: secondaryText
-                            font.pixelSize: 8
-                            font.letterSpacing: 1.2
-                        }
-                    }
+                        Image {
+                          Layout.preferredWidth: 30
+                          Layout.preferredHeight: 30
+                          source: "qrc:/images/spud-icon.png"
+                          fillMode: Image.PreserveAspectFit
+                          smooth: true
+                          mipmap: true
+}                    }
                 }
 
                 Rectangle {

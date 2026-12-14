@@ -5,5 +5,6 @@ fn main() {
         .files(["src/qobject.rs"])
         .qt_module("Network")
         .cpp_files(["src/cpp/setClipboard.cpp", "src/cpp/setClipboard.hpp"])
+        .qrc("assets/images.qrc")
         .build();
 }
