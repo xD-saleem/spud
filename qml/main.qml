@@ -546,27 +546,36 @@ ApplicationWindow {
                         height: 30
                         radius: 9
                         color: accent
+                        clip: true
 
-                        Text {
+                        Image {
                             anchors.centerIn: parent
-                            text: "s"
-                            color: "white"
-                            font.pixelSize: 21
-                            font.bold: true
-                            font.family: "sans-serif"
+                            width: 22
+                            height: 22
+
+                            source: "qrc:/images/spud-icon.png"
+                            fillMode: Image.PreserveAspectFit
+                            smooth: true
+                            mipmap: true
                         }
                     }
 
                     ColumnLayout {
                         spacing: 0
-                        Image {
-                          Layout.preferredWidth: 30
-                          Layout.preferredHeight: 30
-                          source: "qrc:/images/spud-icon.png"
-                          fillMode: Image.PreserveAspectFit
-                          smooth: true
-                          mipmap: true
-}                    }
+                        Text {
+                            text: "spud"
+                            color: primaryText
+                            font.pixelSize: 15
+                            font.bold: true
+                        }
+
+                        Text {
+                            text: "JSON EXPLORER"
+                            color: secondaryText
+                            font.pixelSize: 8
+                            font.letterSpacing: 1.2
+                        }
+                    }
                 }
 
                 Rectangle {
