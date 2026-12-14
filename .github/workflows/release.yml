@@ -35,6 +35,11 @@ jobs:
             appimage_arch: aarch64
             target: aarch64-unknown-linux-gnu
             qt_arch: linux_gcc_arm64
+          - os: macos-13
+            arch: x86_64
+            appimage_arch: x86_64
+            target: x86_64-apple-darwin
+            qt_arch: clang_64
 
     runs-on: ${{ matrix.os }}
 
@@ -105,7 +110,7 @@ jobs:
 
       # --- MACOS: Bundle .app -> run macdeployqt -> build .dmg ---
       - name: Package macOS
-        if: matrix.os == 'macos-15'
+        if: startsWith(matrix.os, 'macos-')
         run: |
           mkdir -p dist Spud.iconset
           cp target/${{ matrix.target }}/release/spud dist/spud
@@ -125,7 +130,7 @@ jobs:
             -srcfolder dist/Spud.app \
             -ov \
             -format UDZO \
-            dist/Spud-macOS-aarch64.dmg
+            dist/Spud-macOS-${{ matrix.arch }}.dmg
 
           rm -rf dist/Spud.app
 
