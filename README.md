@@ -47,7 +47,6 @@ Less loading, less overhead, more digging.
 
 - [Rust](https://www.rust-lang.org/) – Performance and memory-efficient processing.
 - [Qt](https://www.qt.io/) – Application framework.
-- [QML](https://doc.qt.io/qt-6/qmlapplications.html) – User interface.
 - [CXX-Qt](https://github.com/KDAB/cxx-qt) – Connecting Rust and Qt.
 
 ## 📦 Installation
