@@ -546,14 +546,17 @@ ApplicationWindow {
                         height: 30
                         radius: 9
                         color: accent
+                        clip: true
 
-                        Text {
+                        Image {
                             anchors.centerIn: parent
-                            text: "s"
-                            color: "white"
-                            font.pixelSize: 21
-                            font.bold: true
-                            font.family: "sans-serif"
+                            width: 22
+                            height: 22
+
+                            source: "qrc:/images/spud-icon.png"
+                            fillMode: Image.PreserveAspectFit
+                            smooth: true
+                            mipmap: true
                         }
                     }
 
@@ -565,6 +568,7 @@ ApplicationWindow {
                             font.pixelSize: 15
                             font.bold: true
                         }
+
                         Text {
                             text: "JSON EXPLORER"
                             color: secondaryText
