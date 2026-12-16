@@ -69,6 +69,15 @@ ApplicationWindow {
         }
     }
 
+    Component.onCompleted: {
+      const args = Application.arguments
+      if (args.length > 1) {
+          const selectedFile = args[1]
+          console.log("Selected:", selectedFile)
+          window.openJsonFile(selectedFile)
+      }
+    }
+
     // ============================================================================
     // ACTIONS (Defined at Window level so shortcuts work globally)
     // ============================================================================
