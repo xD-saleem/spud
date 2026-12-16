@@ -153,6 +153,62 @@ ApplicationWindow {
     }
 
     Action {
+        id: navigateUpAction
+        text: "Select Previous Row"
+        shortcut: "Up"
+        enabled: !searchField.activeFocus && jsonListView.count > 0
+        onTriggered: {
+            if (jsonListView.currentIndex < 0) {
+                jsonListView.currentIndex = 0
+            } else if (jsonListView.currentIndex > 0) {
+                jsonListView.currentIndex--
+            }
+
+            if (jsonListView.currentIndex >= 0) {
+                jsonListView.positionViewAtIndex(
+                    jsonListView.currentIndex, ListView.Contain
+                )
+            }
+        }
+    }
+
+    Action {
+        id: navigateDownAction
+        text: "Select Next Row"
+        shortcut: "Down"
+        enabled: !searchField.activeFocus && jsonListView.count > 0
+        onTriggered: {
+            if (jsonListView.currentIndex < jsonListView.count - 1) {
+                jsonListView.currentIndex++
+            } else if (jsonListView.currentIndex < 0) {
+                jsonListView.currentIndex = 0
+            }
+
+            if (jsonListView.currentIndex >= 0) {
+                jsonListView.positionViewAtIndex(
+                    jsonListView.currentIndex, ListView.Contain
+                )
+            }
+        }
+    }
+
+    Action {
+        id: navigateRightAction
+        text: "Expand Selected Node"
+        shortcut: "Right"
+        enabled: !searchField.activeFocus && jsonListView.currentIndex >= 0
+        onTriggered: guiHandler.expand_json_node(jsonListView.currentIndex)
+    }
+
+    Action {
+        id: navigateLeftAction
+        text: "Collapse Selected Node"
+        shortcut: "Left"
+        enabled: !searchField.activeFocus && jsonListView.currentIndex >= 0
+        onTriggered: guiHandler.collapse_json_node(jsonListView.currentIndex)
+    }
+
+    Action {
         id: toggleJsonPathBarAction
         text: "Show JSONPath Bar"
         shortcut: "Ctrl+Shift+P"
@@ -214,6 +270,7 @@ ApplicationWindow {
         property var shortcutActions: [
             { category: "File", items: [openFileAction, exitAppAction] },
             { category: "Edit", items: [copyKeyAction, copyValueAction, copyPathAction, findAction, findNextAction, findPrevAction] },
+            { category: "Navigation", items: [navigateUpAction, navigateDownAction, navigateRightAction, navigateLeftAction] },
             { category: "View", items: [expandNodeAction, collapseNodeAction, toggleJsonPathBarAction, toggleStatusBarAction, fullScreenAction] },
             { category: "Help", items: [showShortcutsAction] }
         ]
@@ -774,6 +831,12 @@ ApplicationWindow {
                 currentIndex: -1
                 boundsBehavior: Flickable.StopAtBounds
                 clip: true
+
+                onCurrentIndexChanged: {
+                    if (currentIndex >= 0 && currentIndex < count) {
+                        activeJsonPath = guiHandler.get_path(currentIndex)
+                    }
+                }
 
                 Connections {
                     target: guiHandler
