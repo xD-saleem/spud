@@ -129,7 +129,10 @@ impl JsonViewerEngine {
             return self.discover_jsonl_roots(data);
         }
 
-        self.discover_children(0, data.len() - 1, 0, "$")
+        //This is root of the json path;
+        let root = "$";
+
+        self.discover_children(0, data.len() - 1, 0, root)
     }
 
     fn discover_jsonl_roots(&self, data: &[u8]) -> Result<Vec<types::JsonNode>, String> {
