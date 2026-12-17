@@ -73,8 +73,7 @@ impl JsonViewerEngine {
         let mmap =
             unsafe { Mmap::map(&file).map_err(|e| format!("JsonEngine: mmap failed: {e}"))? };
 
-        // Add two virtual bytes: '[' at the beginning and ']' at the end.
-        self.file_size = mmap.len() + 2;
+        self.file_size = mmap.len();
 
         self.mmap = Some(Arc::new(mmap));
         self.file_path = Some(file_path.to_string());
