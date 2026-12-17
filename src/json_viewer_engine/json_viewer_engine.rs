@@ -44,67 +44,6 @@ impl JsonViewerEngine {
             return Ok(vec![]);
         }
 
-        let Some(data) = self.mmap.as_deref() else {
-            return Ok(Vec::new());
-        };
-
-        // Expand synthetic JSONL root into individual lines.
-        if self.is_jsonl && node.json_path == "$" {
-            let mut nodes = Vec::new();
-
-            let mut start = 0;
-            let mut index = 0;
-
-            while start < data.len() {
-                let mut end = start;
-
-                while end < data.len() && data[end] != b'\n' {
-                    end += 1;
-                }
-
-                let mut line_end = end;
-
-                // Remove trailing whitespace.
-                while line_end > start && is_json_whitespace(data[line_end - 1]) {
-                    line_end -= 1;
-                }
-
-                // Skip blank lines.
-                if line_end > start {
-                    let mut line_start = start;
-
-                    while line_start < line_end && is_json_whitespace(data[line_start]) {
-                        line_start += 1;
-                    }
-
-                    if line_start < line_end {
-                        let node_type = match data[line_start] {
-                            b'{' => types::NodeType::Object,
-                            b'[' => types::NodeType::Array,
-                            _ => types::NodeType::Value,
-                        };
-
-                        nodes.push(types::JsonNode {
-                            start: line_start,
-                            end: line_end - 1,
-                            key_start: 0,
-                            key_end: 0,
-                            depth: node.depth + 1,
-                            array_index: index,
-                            json_path: format!("$[{index}]"),
-                            node_type,
-                        });
-
-                        index += 1;
-                    }
-                }
-
-                start = end + 1;
-            }
-
-            return Ok(nodes);
-        }
-
         self.discover_children(node.start, node.end, node.depth + 1, &node.json_path)
     }
 
