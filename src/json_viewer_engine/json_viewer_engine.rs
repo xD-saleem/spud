@@ -2077,7 +2077,268 @@ mod tests {
         // ===========================================================================
         // Cleanup
         // ===========================================================================
+        engine.close_file();
+    }
 
+    #[test]
+    fn parse_ndjson() {
+        let mut engine = JsonViewerEngine::new();
+
+        let result = engine.load_file(test_file("users.ndjson").to_str().unwrap());
+        assert!(result.is_ok(), "load_file failed: {:?}", result.err());
+
+        let roots = engine.discover_roots().unwrap();
+        assert_eq!(roots.len(), 3);
+
+        // ===========================================================================
+        // Line 0: roots[0]
+        // ===========================================================================
+
+        let first_line_node = &roots[0];
+        assert_eq!(first_line_node.node_type, types::NodeType::Object);
+        assert_eq!(first_line_node.array_index, 0);
+
+        let first_line_fields = engine.expand_node(first_line_node).unwrap();
+        assert_eq!(first_line_fields.len(), 2);
+
+        let id_node_0 = &first_line_fields[0];
+        assert_eq!(id_node_0.node_type, types::NodeType::Value);
+        assert_eq!(engine.key(id_node_0), "id");
+        assert_eq!(engine.value(id_node_0), "1");
+
+        let user_node_0 = &first_line_fields[1];
+        assert_eq!(user_node_0.node_type, types::NodeType::Object);
+        assert_eq!(engine.key(user_node_0), "user");
+
+        let user_fields_0 = engine.expand_node(user_node_0).unwrap();
+        assert_eq!(user_fields_0.len(), 2);
+
+        let name_node_0 = &user_fields_0[0];
+        assert_eq!(name_node_0.node_type, types::NodeType::Value);
+        assert_eq!(engine.key(name_node_0), "name");
+        assert_eq!(engine.value(name_node_0), "\"Alice\"");
+
+        let city_node_0 = &user_fields_0[1];
+        assert_eq!(city_node_0.node_type, types::NodeType::Value);
+        assert_eq!(engine.key(city_node_0), "city");
+        assert_eq!(engine.value(city_node_0), "\"London\"");
+
+        // ===========================================================================
+        // Line 1: roots[1]
+        // ===========================================================================
+
+        let second_line_node = &roots[1];
+        assert_eq!(second_line_node.node_type, types::NodeType::Object);
+        assert_eq!(second_line_node.array_index, 1);
+
+        let second_line_fields = engine.expand_node(second_line_node).unwrap();
+        assert_eq!(second_line_fields.len(), 2);
+
+        let id_node_1 = &second_line_fields[0];
+        assert_eq!(id_node_1.node_type, types::NodeType::Value);
+        assert_eq!(engine.key(id_node_1), "id");
+        assert_eq!(engine.value(id_node_1), "2");
+
+        let user_node_1 = &second_line_fields[1];
+        assert_eq!(user_node_1.node_type, types::NodeType::Object);
+        assert_eq!(engine.key(user_node_1), "user");
+
+        let user_fields_1 = engine.expand_node(user_node_1).unwrap();
+        assert_eq!(user_fields_1.len(), 2);
+
+        let name_node_1 = &user_fields_1[0];
+        assert_eq!(name_node_1.node_type, types::NodeType::Value);
+        assert_eq!(engine.key(name_node_1), "name");
+        assert_eq!(engine.value(name_node_1), "\"Bob\"");
+
+        let city_node_1 = &user_fields_1[1];
+        assert_eq!(city_node_1.node_type, types::NodeType::Value);
+        assert_eq!(engine.key(city_node_1), "city");
+        assert_eq!(engine.value(city_node_1), "\"Paris\"");
+
+        // ===========================================================================
+        // Line 2: roots[2]
+        // ===========================================================================
+
+        let third_line_node = &roots[2];
+        assert_eq!(third_line_node.node_type, types::NodeType::Object);
+        assert_eq!(third_line_node.array_index, 2);
+
+        let third_line_fields = engine.expand_node(third_line_node).unwrap();
+        assert_eq!(third_line_fields.len(), 2);
+
+        let id_node_2 = &third_line_fields[0];
+        assert_eq!(id_node_2.node_type, types::NodeType::Value);
+        assert_eq!(engine.key(id_node_2), "id");
+        assert_eq!(engine.value(id_node_2), "3");
+
+        let user_node_2 = &third_line_fields[1];
+        assert_eq!(user_node_2.node_type, types::NodeType::Object);
+        assert_eq!(engine.key(user_node_2), "user");
+
+        let user_fields_2 = engine.expand_node(user_node_2).unwrap();
+        assert_eq!(user_fields_2.len(), 2);
+
+        let name_node_2 = &user_fields_2[0];
+        assert_eq!(name_node_2.node_type, types::NodeType::Value);
+        assert_eq!(engine.key(name_node_2), "name");
+        assert_eq!(engine.value(name_node_2), "\"Charlie\"");
+
+        let city_node_2 = &user_fields_2[1];
+        assert_eq!(city_node_2.node_type, types::NodeType::Value);
+        assert_eq!(engine.key(city_node_2), "city");
+        assert_eq!(engine.value(city_node_2), "\"Tokyo\"");
+
+        // ===========================================================================
+        // Keyword search across lines
+        // ===========================================================================
+
+        let rx = engine.search_keyword("id".to_string(), true);
+        let found_keywords = receive_found_keywords(rx);
+        assert_eq!(found_keywords.len(), 3);
+
+        let rx = engine.search_keyword("London".to_string(), false);
+        let found_keywords = receive_found_keywords(rx);
+        assert_eq!(found_keywords.len(), 1);
+
+        let rx = engine.search_keyword("london".to_string(), false);
+        let found_keywords = receive_found_keywords(rx);
+        assert_eq!(found_keywords.len(), 0);
+
+        // ===========================================================================
+        // Cleanup
+        // ===========================================================================
+        engine.close_file();
+    }
+
+    #[test]
+    fn parse_jsonl() {
+        let mut engine = JsonViewerEngine::new();
+
+        let result = engine.load_file(test_file("users.jsonl").to_str().unwrap());
+        assert!(result.is_ok(), "load_file failed: {:?}", result.err());
+
+        let roots = engine.discover_roots().unwrap();
+        assert_eq!(roots.len(), 3);
+
+        // ===========================================================================
+        // Line 0: roots[0]
+        // ===========================================================================
+
+        let first_line_node = &roots[0];
+        assert_eq!(first_line_node.node_type, types::NodeType::Object);
+        assert_eq!(first_line_node.array_index, 0);
+
+        let first_line_fields = engine.expand_node(first_line_node).unwrap();
+        assert_eq!(first_line_fields.len(), 2);
+
+        let id_node_0 = &first_line_fields[0];
+        assert_eq!(id_node_0.node_type, types::NodeType::Value);
+        assert_eq!(engine.key(id_node_0), "id");
+        assert_eq!(engine.value(id_node_0), "1");
+
+        let user_node_0 = &first_line_fields[1];
+        assert_eq!(user_node_0.node_type, types::NodeType::Object);
+        assert_eq!(engine.key(user_node_0), "user");
+
+        let user_fields_0 = engine.expand_node(user_node_0).unwrap();
+        assert_eq!(user_fields_0.len(), 2);
+
+        let name_node_0 = &user_fields_0[0];
+        assert_eq!(name_node_0.node_type, types::NodeType::Value);
+        assert_eq!(engine.key(name_node_0), "name");
+        assert_eq!(engine.value(name_node_0), "\"Alice\"");
+
+        let city_node_0 = &user_fields_0[1];
+        assert_eq!(city_node_0.node_type, types::NodeType::Value);
+        assert_eq!(engine.key(city_node_0), "city");
+        assert_eq!(engine.value(city_node_0), "\"London\"");
+
+        // ===========================================================================
+        // Line 1: roots[1]
+        // ===========================================================================
+
+        let second_line_node = &roots[1];
+        assert_eq!(second_line_node.node_type, types::NodeType::Object);
+        assert_eq!(second_line_node.array_index, 1);
+
+        let second_line_fields = engine.expand_node(second_line_node).unwrap();
+        assert_eq!(second_line_fields.len(), 2);
+
+        let id_node_1 = &second_line_fields[0];
+        assert_eq!(id_node_1.node_type, types::NodeType::Value);
+        assert_eq!(engine.key(id_node_1), "id");
+        assert_eq!(engine.value(id_node_1), "2");
+
+        let user_node_1 = &second_line_fields[1];
+        assert_eq!(user_node_1.node_type, types::NodeType::Object);
+        assert_eq!(engine.key(user_node_1), "user");
+
+        let user_fields_1 = engine.expand_node(user_node_1).unwrap();
+        assert_eq!(user_fields_1.len(), 2);
+
+        let name_node_1 = &user_fields_1[0];
+        assert_eq!(name_node_1.node_type, types::NodeType::Value);
+        assert_eq!(engine.key(name_node_1), "name");
+        assert_eq!(engine.value(name_node_1), "\"Bob\"");
+
+        let city_node_1 = &user_fields_1[1];
+        assert_eq!(city_node_1.node_type, types::NodeType::Value);
+        assert_eq!(engine.key(city_node_1), "city");
+        assert_eq!(engine.value(city_node_1), "\"Paris\"");
+
+        // ===========================================================================
+        // Line 2: roots[2]
+        // ===========================================================================
+
+        let third_line_node = &roots[2];
+        assert_eq!(third_line_node.node_type, types::NodeType::Object);
+        assert_eq!(third_line_node.array_index, 2);
+
+        let third_line_fields = engine.expand_node(third_line_node).unwrap();
+        assert_eq!(third_line_fields.len(), 2);
+
+        let id_node_2 = &third_line_fields[0];
+        assert_eq!(id_node_2.node_type, types::NodeType::Value);
+        assert_eq!(engine.key(id_node_2), "id");
+        assert_eq!(engine.value(id_node_2), "3");
+
+        let user_node_2 = &third_line_fields[1];
+        assert_eq!(user_node_2.node_type, types::NodeType::Object);
+        assert_eq!(engine.key(user_node_2), "user");
+
+        let user_fields_2 = engine.expand_node(user_node_2).unwrap();
+        assert_eq!(user_fields_2.len(), 2);
+
+        let name_node_2 = &user_fields_2[0];
+        assert_eq!(name_node_2.node_type, types::NodeType::Value);
+        assert_eq!(engine.key(name_node_2), "name");
+        assert_eq!(engine.value(name_node_2), "\"Charlie\"");
+
+        let city_node_2 = &user_fields_2[1];
+        assert_eq!(city_node_2.node_type, types::NodeType::Value);
+        assert_eq!(engine.key(city_node_2), "city");
+        assert_eq!(engine.value(city_node_2), "\"Tokyo\"");
+
+        // ===========================================================================
+        // Keyword search across lines
+        // ===========================================================================
+
+        let rx = engine.search_keyword("id".to_string(), true);
+        let found_keywords = receive_found_keywords(rx);
+        assert_eq!(found_keywords.len(), 3);
+
+        let rx = engine.search_keyword("London".to_string(), false);
+        let found_keywords = receive_found_keywords(rx);
+        assert_eq!(found_keywords.len(), 1);
+
+        let rx = engine.search_keyword("london".to_string(), false);
+        let found_keywords = receive_found_keywords(rx);
+        assert_eq!(found_keywords.len(), 0);
+
+        // ===========================================================================
+        // Cleanup
+        // ===========================================================================
         engine.close_file();
     }
 }
