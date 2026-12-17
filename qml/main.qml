@@ -58,15 +58,20 @@ ApplicationWindow {
     }
 
     FileDialog {
-        id: fileDialog
+      id: fileDialog
 
-        title: "Open JSON"
-        nameFilters: ["JSON files (*.json)", "All files (*)"]
+      title: "Open JSON"
+      nameFilters: [
+          "JSON files (*.json)",
+          "JSON Lines files (*.jsonl)",
+          "Newline Delimited JSON files (*.ndjson)",
+          "All files (*)"
+      ]
 
-        onAccepted: {
-            console.log("Selected:", selectedFile)
-            window.openJsonFile(selectedFile)
-        }
+      onAccepted: {
+          console.log("Selected:", selectedFile)
+          window.openJsonFile(selectedFile)
+      }
     }
 
     Component.onCompleted: {

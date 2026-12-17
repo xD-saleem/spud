@@ -1,6 +1,6 @@
 [package]
 name = "spud"
-version = "0.0.1"
+version = "0.1.8"
 description = "Fast Json Viewer init"
 authors = ["slim <saleemadat@gmail.com>"]
 license = "MIT"
@@ -9,12 +9,10 @@ edition = "2024"
 [dependencies]
 aho-corasick = "1.1.5"
 bstr = "1.13.1"
-csv = "1.4.0"
 memmap2 = "0.9"
 cxx = "1"
 cxx-qt = "0.10.0"
 cxx-qt-lib = { version = "0.10.0", features = ["qt_gui", "qt_qml"] }
-serde = { version = "1", features = ["derive"] }
 url = "2"
 
 [build-dependencies]
