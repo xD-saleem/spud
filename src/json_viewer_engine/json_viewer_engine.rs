@@ -18,6 +18,7 @@ pub struct JsonViewerEngine {
     file_path: Option<String>,
     mmap: Option<Arc<Mmap>>,
     file_size: usize,
+    pub is_jsonl: bool,
 }
 
 impl JsonViewerEngine {
@@ -26,6 +27,7 @@ impl JsonViewerEngine {
             file_path: None,
             mmap: None,
             file_size: 0,
+            is_jsonl: false,
         }
     }
 
@@ -34,11 +36,73 @@ impl JsonViewerEngine {
         self.file_path = None;
         // Dropping the Mmap instance automatically unmaps the memory (munmap).
         self.mmap = None;
+        self.is_jsonl = false;
     }
 
     pub fn expand_node(&self, node: &types::JsonNode) -> Result<Vec<types::JsonNode>, String> {
         if node.node_type == types::NodeType::Value {
             return Ok(vec![]);
+        }
+
+        let Some(data) = self.mmap.as_deref() else {
+            return Ok(Vec::new());
+        };
+
+        // Expand synthetic JSONL root into individual lines.
+        if self.is_jsonl && node.json_path == "$" {
+            let mut nodes = Vec::new();
+
+            let mut start = 0;
+            let mut index = 0;
+
+            while start < data.len() {
+                let mut end = start;
+
+                while end < data.len() && data[end] != b'\n' {
+                    end += 1;
+                }
+
+                let mut line_end = end;
+
+                // Remove trailing whitespace.
+                while line_end > start && is_json_whitespace(data[line_end - 1]) {
+                    line_end -= 1;
+                }
+
+                // Skip blank lines.
+                if line_end > start {
+                    let mut line_start = start;
+
+                    while line_start < line_end && is_json_whitespace(data[line_start]) {
+                        line_start += 1;
+                    }
+
+                    if line_start < line_end {
+                        let node_type = match data[line_start] {
+                            b'{' => types::NodeType::Object,
+                            b'[' => types::NodeType::Array,
+                            _ => types::NodeType::Value,
+                        };
+
+                        nodes.push(types::JsonNode {
+                            start: line_start,
+                            end: line_end - 1,
+                            key_start: 0,
+                            key_end: 0,
+                            depth: node.depth + 1,
+                            array_index: index,
+                            json_path: format!("$[{index}]"),
+                            node_type,
+                        });
+
+                        index += 1;
+                    }
+                }
+
+                start = end + 1;
+            }
+
+            return Ok(nodes);
         }
 
         self.discover_children(node.start, node.end, node.depth + 1, &node.json_path)
@@ -56,6 +120,13 @@ impl JsonViewerEngine {
             .metadata()
             .map_err(|e| format!("JsonEngine: fstat failed: {e}"))?;
 
+        self.is_jsonl = std::path::Path::new(file_path)
+            .extension()
+            .and_then(|ext| ext.to_str())
+            .is_some_and(|ext| {
+                ext.eq_ignore_ascii_case("jsonl") || ext.eq_ignore_ascii_case("ndjson")
+            });
+
         if metadata.len() == 0 {
             return Err("JsonEngine: File is empty".to_string());
         }
@@ -63,10 +134,10 @@ impl JsonViewerEngine {
         let mmap =
             unsafe { Mmap::map(&file).map_err(|e| format!("JsonEngine: mmap failed: {e}"))? };
 
-        self.file_size = mmap.len();
-        let mmap = Arc::new(mmap);
+        // Add two virtual bytes: '[' at the beginning and ']' at the end.
+        self.file_size = mmap.len() + 2;
 
-        self.mmap = Some(mmap);
+        self.mmap = Some(Arc::new(mmap));
         self.file_path = Some(file_path.to_string());
 
         Ok(())
@@ -116,10 +187,63 @@ impl JsonViewerEngine {
             return Ok(Vec::new());
         }
 
-        //This is root of the json path;
-        let root = "$";
+        if self.is_jsonl {
+            return self.discover_jsonl_roots(data);
+        }
 
-        self.discover_children(0, data.len() - 1, 0, root)
+        self.discover_children(0, data.len() - 1, 0, "$")
+    }
+
+    fn discover_jsonl_roots(&self, data: &[u8]) -> Result<Vec<types::JsonNode>, String> {
+        let mut nodes = Vec::new();
+
+        let mut start = 0;
+        let mut index = 0;
+
+        while start < data.len() {
+            let mut end = start;
+
+            while end < data.len() && data[end] != b'\n' {
+                end += 1;
+            }
+
+            let mut line_start = start;
+            let mut line_end = end;
+
+            // Trim whitespace.
+            while line_start < line_end && is_json_whitespace(data[line_start]) {
+                line_start += 1;
+            }
+
+            while line_end > line_start && is_json_whitespace(data[line_end - 1]) {
+                line_end -= 1;
+            }
+
+            if line_start < line_end {
+                let node_type = match data[line_start] {
+                    b'{' => types::NodeType::Object,
+                    b'[' => types::NodeType::Array,
+                    _ => types::NodeType::Value,
+                };
+
+                nodes.push(types::JsonNode {
+                    start: line_start,
+                    end: line_end - 1,
+                    key_start: 0,
+                    key_end: 0,
+                    depth: 0,
+                    array_index: index,
+                    json_path: format!("$[{index}]"),
+                    node_type,
+                });
+
+                index += 1;
+            }
+
+            start = end + 1;
+        }
+
+        Ok(nodes)
     }
 
     fn discover_children(
