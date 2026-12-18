@@ -1,6 +1,6 @@
 # 🥔 Spud
 
-**A fast, lightweight JSON viewer built to handle massive files. No small potatoes here.**
+**A fast, lightweight JSON and JSONL/NDSON viewer built to handle massive files. No small potatoes here.**
 
 Spud is a performance-focused JSON viewer designed to make exploring large JSON files fast and effortless. Built with Rust and Qt/QML, it aims to deliver a responsive experience without getting mashed under the weight of huge datasets.
 
