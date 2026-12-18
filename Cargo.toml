@@ -19,7 +19,19 @@ url = "2"
 cxx-qt-build = "0.10.0"
 
 [profile.release]
-opt-level = 3
 lto = "fat"
 codegen-units = 1
-panic = "abort"
+panic = "unwind"
+strip = true
+
+[profile.qa]
+inherits = "release"
+lto = "off"
+codegen-units = 16
+incremental = true
+strip = false
+
+[profile.bench]
+inherits = "release"
+strip = false
+debug = true
