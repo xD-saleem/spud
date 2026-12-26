@@ -117,8 +117,6 @@ cargo test
 - `qml/main.qml` — the Spud-GUI design implemented in QML.
 - `tests/fixtures/` — the uploaded parser test data.
 
-There is still one Cargo package and no GPUI dependency. The Qt model contains only a window of rows, not the complete JSON tree.
-
 ## 🖥️ Tested On
 
 | Hardware      | Operating System | Result                             |
