@@ -1,4 +1,4 @@
-pragma ComponentBehavior: Bound
+
 import QtCore
 import QtQuick
 import QtQuick.Controls
@@ -8,805 +8,1102 @@ import com.spud.json
 
 ApplicationWindow {
     id: window
+
     visible: true
     width: 1300
     height: 820
-    minimumWidth: 760
-    minimumHeight: 420
     title: "Spud — JSON Explorer"
 
-    property bool dark: true
-    readonly property color surface: dark ? "#171a21" : "#ffffff"
-    readonly property color canvas: dark ? "#11141a" : "#f4f6fa"
-    readonly property color toolbar: dark ? "#1b2029" : "#ffffff"
-    readonly property color foreground: dark ? "#e6eaf2" : "#202938"
-    readonly property color muted: dark ? "#9aa6b8" : "#748096"
-    readonly property color borderColor: dark ? "#2a3240" : "#e5eaf1"
-    readonly property color accent: dark ? "#83a9ff" : "#4263eb"
-    readonly property color selectedColor: dark ? "#263653" : "#eaf0ff"
-    readonly property color hoverColor: dark ? "#222936" : "#f0f3f8"
+    property bool isDarkMode: false
+    readonly property color surface: isDarkMode ? "#171a21" : "#ffffff"
+    readonly property color canvas: isDarkMode ? "#11141a" : "#f4f6fa"
+    readonly property color toolbarSurface: isDarkMode ? "#1b2029" : "#ffffff"
+    readonly property color primaryText: isDarkMode ? "#e6eaf2" : "#202938"
+    readonly property color secondaryText: isDarkMode ? "#9aa6b8" : "#748096"
+    readonly property color subtleBorder: isDarkMode ? "#2a3240" : "#e5eaf1"
+    readonly property color accent: isDarkMode ? "#83a9ff" : "#4263eb"
     color: canvas
-    palette.window: toolbar
-    palette.windowText: foreground
-    palette.base: surface
-    palette.text: foreground
-    palette.button: toolbar
-    palette.buttonText: foreground
-    palette.highlight: selectedColor
-    palette.highlightedText: accent
-    palette.mid: borderColor
 
-    property int mode: 0
-    property bool showPath: true
-    property bool showStatus: true
-    property real topRow: 0
-    property real totalRows: 0
-    property int pageRows: 1
-    property string currentPath: "$"
-    property string statusText: "SIZE —  ·  LOAD —"
-    property string hitLabel: "0/0"
-    property string fileName: "No file"
-    property string message: ""
-    property string columnText: "Byte col 1"
-    property bool documentOpen: false
+    property string selectedJson: ""
+    property string activeJsonPath: "$"
+    property string fileSizeString: "SIZE  —"
+    property string loadTimeString: "LOAD  —"
+    property bool showJsonPathBar: true
+    property bool showStatusBar: true
 
-    readonly property var modeLabels: ["Tree", "Text", "Raw"]
+    Settings {
+        id: appSettings
+        property var recentFiles: []
+    }
 
-    property var recentFiles: []
-    property bool working: false
+    function openJsonFile(fileUrl) {
+        let path = fileUrl.toString()
+
+        if (path.startsWith("file://")) {
+            path = decodeURIComponent(path.replace(/^file:\/\//, ""))
+        }
+
+        // Remove duplicates if the file is already in the list
+        let updated = appSettings.recentFiles.filter(item => item !== path)
+        // Add to the front of the list
+        updated.unshift(path)
+        // Keep only the 5 most recent files
+        appSettings.recentFiles = updated.slice(0, 5)
+
+        guiHandler.load_file(path)
+    }
 
     GuiHandler {
-        id: handler
-    }
-
-    Connections {
-        target: handler
-        function onViewportChanged(top, total, selected, path, status, searchLabel, filename, detail, column, busy) {
-            topRow = top
-            totalRows = total
-            rows.currentIndex = selected
-            currentPath = path
-            statusText = status
-            hitLabel = searchLabel
-            fileName = filename
-            message = detail
-            columnText = column
-            working = busy
-        }
-        function onErrorLoaded(error) {
-            errorMessage.text = error
-            errorDialog.open()
-        }
-    }
-
-    Timer {
-        interval: 25
-        repeat: true
-        running: working
-        onTriggered: handler.poll()
-    }
-
-    Timer {
-        id: resizeTimer
-        interval: 0
-        repeat: false
-        onTriggered: {
-            pageRows = Math.max(1, Math.floor(viewport.height / 28))
-            handler.set_viewport(pageRows, Math.max(16, Math.floor((viewport.width - 110) / 8.5)))
-        }
-    }
-
-    function focusTree() { viewport.forceActiveFocus() }
-
-    function openFile(path) {
-        const url = path.toString()
-        if (handler.load_file(url)) {
-            documentOpen = true
-            recentFiles = JSON.parse(handler.recent_files())
-            search.clear()
-            jump.clear()
-            focusTree()
-        }
-    }
-
-    function closeFile() {
-        handler.close_file()
-        documentOpen = false
-        search.clear()
-        jump.clear()
-        focusTree()
-    }
-
-    function fileLabel(path) {
-        let name = path.toString().split(/[\\/]/).pop()
-        try { return decodeURIComponent(name) } catch (e) { return name }
-    }
-
-    function switchView(index) {
-        mode = index
-        handler.switch_view(index)
-        focusTree()
-    }
-
-    function find() {
-        handler.search_keyword(search.text)
-        focusTree()
-    }
-
-    function goToRow() {
-        handler.jump_to_row(jump.text)
-        focusTree()
-    }
-
-    function toggleTheme() {
-        dark = !dark
-        handler.set_dark(dark)
-        focusTree()
-    }
-
-    function toggleFullScreen() {
-        if (visibility === Window.FullScreen) showNormal()
-        else showFullScreen()
-    }
-
-    Component.onCompleted: {
-        recentFiles = JSON.parse(handler.recent_files())
-        handler.set_dark(dark)
-        resizeTimer.start()
-        // Command-line opening works independently of Qt's file dialog.
-        const args = Application.arguments
-        if (args.length > 1) openFile(args[1])
-        else focusTree()
+        id: guiHandler
     }
 
     FileDialog {
-        id: picker
-        title: "Open JSON or JSONL"
-        fileMode: FileDialog.OpenFile
-        nameFilters: ["JSON files (*.json *.jsonl *.ndjson)", "All files (*)"]
-        onAccepted: openFile(selectedFile)
+      id: fileDialog
+
+      title: "Open JSON"
+      nameFilters: [
+          "JSON files (*.json)",
+          "JSON Lines files (*.jsonl)",
+          "Newline Delimited JSON files (*.ndjson)",
+          "All files (*)"
+      ]
+
+      onAccepted: {
+          console.log("Selected:", selectedFile)
+          window.openJsonFile(selectedFile)
+      }
     }
 
-    // Small, flat controls use the uploaded application's exact palette.
-    component FlatButton: Button {
-        id: control
-        implicitHeight: 27
-        implicitWidth: Math.max(30, contentItem.implicitWidth + 16)
-        leftPadding: 8
-        rightPadding: 8
-        topPadding: 2
-        bottomPadding: 2
-        font.pixelSize: 12
-        hoverEnabled: true
-        focusPolicy: Qt.TabFocus
-        contentItem: Text {
-            text: control.text
-            color: control.enabled ? (control.checked ? window.accent : window.foreground) : window.muted
-            font: control.font
+    Component.onCompleted: {
+      const args = Application.arguments
+      if (args.length > 1) {
+          const selectedFile = args[1]
+          console.log("Selected:", selectedFile)
+          window.openJsonFile(selectedFile)
+      }
+    }
+
+    // ============================================================================
+    // ACTIONS (Defined at Window level so shortcuts work globally)
+    // ============================================================================
+    // File Actions
+    Action {
+        id: openFileAction
+        text: "Open..."
+        shortcut: StandardKey.Open
+        onTriggered: fileDialog.open()
+    }
+
+    Action {
+        id: exitAppAction
+        text: "Exit"
+        shortcut: StandardKey.Quit
+        onTriggered: Qt.quit()
+    }
+
+    // Edit Actions
+    Action {
+        id: copyKeyAction
+        text: "Copy Key"
+        shortcut: "Ctrl+Shift+C"
+        enabled: jsonListView.currentIndex >= 0
+        onTriggered: guiHandler.copy_text_to_clipboard(false, jsonListView.currentIndex)
+    }
+
+    Action {
+        id: copyValueAction
+        text: "Copy Value"
+        shortcut: StandardKey.Copy
+        enabled: jsonListView.currentIndex >= 0 && !searchField.activeFocus
+        onTriggered: guiHandler.copy_text_to_clipboard(true, jsonListView.currentIndex)
+    }
+
+    Action {
+        id: copyPathAction
+        text: "Copy JSON Path"
+        shortcut: "Ctrl+Alt+C"
+        enabled: jsonListView.currentIndex >= 0
+        onTriggered: guiHandler.copy_path_to_clipboard(jsonListView.currentIndex)
+    }
+
+    Action {
+        id: findAction
+        text: "Find..."
+        shortcut: StandardKey.Find
+        onTriggered: searchField.forceActiveFocus()
+    }
+
+    Action {
+        id: findNextAction
+        text: "Find Next"
+        shortcut: StandardKey.FindNext
+        enabled: searchField.text.trim().length > 0
+        onTriggered: guiHandler.next_search_result()
+    }
+
+    Action {
+        id: findPrevAction
+        text: "Find Previous"
+        shortcut: StandardKey.FindPrevious
+        enabled: searchField.text.trim().length > 0
+        onTriggered: guiHandler.previous_search_result()
+    }
+
+    // View Actions
+    Action {
+        id: expandNodeAction
+        text: "Expand One Level"
+        shortcut: "Ctrl+Right"
+        enabled: jsonListView.currentIndex >= 0
+        onTriggered: guiHandler.expand_json_node(jsonListView.currentIndex)
+    }
+
+    Action {
+        id: collapseNodeAction
+        text: "Collapse Current Node"
+        shortcut: "Ctrl+Left"
+        enabled: jsonListView.currentIndex >= 0
+        onTriggered: guiHandler.collapse_json_node(jsonListView.currentIndex)
+    }
+
+    Action {
+        id: navigateUpAction
+        text: "Select Previous Row"
+        shortcut: "Up"
+        enabled: !searchField.activeFocus && jsonListView.count > 0
+        onTriggered: {
+            if (jsonListView.currentIndex < 0) {
+                jsonListView.currentIndex = 0
+            } else if (jsonListView.currentIndex > 0) {
+                jsonListView.currentIndex--
+            }
+
+            if (jsonListView.currentIndex >= 0) {
+                jsonListView.positionViewAtIndex(
+                    jsonListView.currentIndex, ListView.Contain
+                )
+            }
+        }
+    }
+
+    Action {
+        id: navigateDownAction
+        text: "Select Next Row"
+        shortcut: "Down"
+        enabled: !searchField.activeFocus && jsonListView.count > 0
+        onTriggered: {
+            if (jsonListView.currentIndex < jsonListView.count - 1) {
+                jsonListView.currentIndex++
+            } else if (jsonListView.currentIndex < 0) {
+                jsonListView.currentIndex = 0
+            }
+
+            if (jsonListView.currentIndex >= 0) {
+                jsonListView.positionViewAtIndex(
+                    jsonListView.currentIndex, ListView.Contain
+                )
+            }
+        }
+    }
+
+    Action {
+        id: navigateRightAction
+        text: "Expand Selected Node"
+        shortcut: "Right"
+        enabled: !searchField.activeFocus && jsonListView.currentIndex >= 0
+        onTriggered: guiHandler.expand_json_node(jsonListView.currentIndex)
+    }
+
+    Action {
+        id: navigateLeftAction
+        text: "Collapse Selected Node"
+        shortcut: "Left"
+        enabled: !searchField.activeFocus && jsonListView.currentIndex >= 0
+        onTriggered: guiHandler.collapse_json_node(jsonListView.currentIndex)
+    }
+
+    Action {
+        id: toggleJsonPathBarAction
+        text: "Show JSONPath Bar"
+        shortcut: "Ctrl+Shift+P"
+        checkable: true
+        checked: showJsonPathBar
+        onTriggered: showJsonPathBar = checked
+    }
+
+    Action {
+        id: toggleStatusBarAction
+        text: "Show Status Bar"
+        shortcut: "Ctrl+Shift+B"
+        checkable: true
+        checked: showStatusBar
+        onTriggered: showStatusBar = checked
+    }
+
+    Action {
+        id: fullScreenAction
+        text: "Full Screen"
+        shortcut: StandardKey.FullScreen
+        onTriggered: window.visibility === Window.FullScreen
+            ? window.showNormal()
+            : window.showFullScreen()
+    }
+
+    // Help Actions
+    Action {
+        id: showShortcutsAction
+        text: "Keyboard Shortcuts"
+        shortcut: "F1"
+        onTriggered: shortcutsDialog.open()
+    }
+
+    // Global Escape Handler
+    Shortcut {
+        sequence: StandardKey.Cancel
+        onActivated: {
+            if (searchField.activeFocus) {
+                searchField.focus = false
+                jsonListView.forceActiveFocus()
+            } else if (window.visibility === Window.FullScreen) {
+                window.showNormal()
+            }
+        }
+    }
+
+    // ============================================================================
+    // DIALOGS & TIMERS
+    // ============================================================================
+    Dialog {
+        id: shortcutsDialog
+        title: "Keyboard Shortcuts"
+        modal: true
+        anchors.centerIn: parent
+        width: 440
+        standardButtons: Dialog.Close
+
+        property var shortcutActions: [
+            { category: "File", items: [openFileAction, exitAppAction] },
+            { category: "Edit", items: [copyKeyAction, copyValueAction, copyPathAction, findAction, findNextAction, findPrevAction] },
+            { category: "Navigation", items: [navigateUpAction, navigateDownAction, navigateRightAction, navigateLeftAction] },
+            { category: "View", items: [expandNodeAction, collapseNodeAction, toggleJsonPathBarAction, toggleStatusBarAction, fullScreenAction] },
+            { category: "Help", items: [showShortcutsAction] }
+        ]
+
+        function formatShortcut(seq) {
+            if (typeof seq === "string") return seq
+            if (seq === StandardKey.Open) return Qt.platform.os === "osx" ? "Cmd+O" : "Ctrl+O"
+            if (seq === StandardKey.Quit) return Qt.platform.os === "osx" ? "Cmd+Q" : "Ctrl+Q"
+            if (seq === StandardKey.Copy) return Qt.platform.os === "osx" ? "Cmd+C" : "Ctrl+C"
+            if (seq === StandardKey.Find) return Qt.platform.os === "osx" ? "Cmd+F" : "Ctrl+F"
+            if (seq === StandardKey.FindNext) return Qt.platform.os === "osx" ? "Cmd+G" : "F3"
+            if (seq === StandardKey.FindPrevious) return Qt.platform.os === "osx" ? "Shift+Cmd+G" : "Shift+F3"
+            if (seq === StandardKey.FullScreen) return Qt.platform.os === "osx" ? "Ctrl+Cmd+F" : "F11"
+            return ""
+        }
+
+        contentItem: ColumnLayout {
+            spacing: 12
+
+            Repeater {
+                model: shortcutsDialog.shortcutActions
+
+                delegate: ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
+
+                    Label {
+                        text: modelData.category
+                        font.bold: true
+                        opacity: 0.7
+                        Layout.topMargin: index > 0 ? 6 : 0
+                    }
+
+                    Repeater {
+                        model: modelData.items
+
+                        delegate: RowLayout {
+                            Layout.fillWidth: true
+                            height: 26
+
+                            Label {
+                                text: modelData.text
+                                Layout.fillWidth: true
+                            }
+
+                            Rectangle {
+                                color: palette.midlight
+                                radius: 4
+                                implicitWidth: keyLabel.implicitWidth + 14
+                                implicitHeight: keyLabel.implicitHeight + 6
+
+                                Label {
+                                    id: keyLabel
+                                    anchors.centerIn: parent
+                                    text: shortcutsDialog.formatShortcut(modelData.shortcut)
+                                    font.family: "monospace"
+                                    font.bold: true
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    Dialog {
+        id: aboutDialog
+        title: "About Spud"
+        modal: true
+        anchors.centerIn: parent
+        standardButtons: Dialog.Ok
+
+        contentItem: Label {
+            text: "An optimized JSON viewer"
             horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
-        }
-        background: Rectangle {
-            radius: 5
-            color: control.checked ? window.selectedColor :
-                   control.down || control.hovered ? window.hoverColor : "transparent"
+            padding: 16
         }
     }
 
-    component Field: TextField {
-        id: field
-        implicitHeight: 32
-        font.pixelSize: 13
-        color: window.foreground
-        placeholderTextColor: window.muted
-        selectByMouse: true
-        leftPadding: 9
-        rightPadding: 9
-        background: Rectangle {
-            radius: 6
-            color: window.surface
-            border.color: field.activeFocus ? window.accent : window.borderColor
+    Dialog {
+        id: errorDialog
+        title: "Error"
+        modal: true
+        anchors.centerIn: parent
+        width: Math.min(parent.width * 0.85, 460)
+        standardButtons: Dialog.Ok
+
+        property string errorMessage: "An unexpected error occurred."
+        property string errorDetails: ""
+
+        function showError(msg, details = "", customTitle = "Error") {
+            title = customTitle
+            errorMessage = msg
+            errorDetails = details
+            detailsArea.visible = false
+            open()
         }
-    }
 
-    component SeparatorLine: Rectangle {
-        color: window.borderColor
-        Layout.fillWidth: true
-        Layout.preferredHeight: 1
-    }
+        contentItem: ColumnLayout {
+            spacing: 12
 
-    component MenuEntry: MenuItem {
-        id: entry
-        implicitHeight: 30
-        font.pixelSize: 12
-        contentItem: RowLayout {
-            spacing: 8
-            Text {
-                text: (entry.checkable ? (entry.checked ? "✓  " : "    ") : "") + entry.text
-                color: entry.enabled ? window.foreground : window.muted
-                font.pixelSize: 12
+            RowLayout {
+                spacing: 12
                 Layout.fillWidth: true
-                elide: Text.ElideRight
+
+                Rectangle {
+                    width: 32
+                    height: 32
+                    radius: 16
+                    color: "#d32f2f"
+                    Layout.alignment: Qt.AlignTop
+
+                    Label {
+                        text: "!"
+                        color: "white"
+                        font.bold: true
+                        font.pixelSize: 18
+                        anchors.centerIn: parent
+                    }
+                }
+
+                Label {
+                    text: errorDialog.errorMessage
+                    wrapMode: Text.WordWrap
+                    Layout.fillWidth: true
+                    font.pixelSize: 14
+                }
             }
-            Text {
-                text: entry.action && entry.action.shortcut ? entry.action.shortcut.toString() : ""
-                color: window.muted
-                font.pixelSize: 11
-                visible: text.length > 0
+
+            Label {
+                visible: errorDialog.errorDetails.length > 0
+                text: detailsArea.visible ? "Hide Details ▲" : "Show Details ▼"
+                color: palette.link
+                font.pixelSize: 12
+
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: detailsArea.visible = !detailsArea.visible
+                }
             }
-        }
-        background: Rectangle {
-            radius: 4
-            color: entry.highlighted ? window.hoverColor : "transparent"
+
+            ScrollView {
+                id: detailsArea
+                visible: false
+                Layout.fillWidth: true
+                Layout.preferredHeight: 110
+
+                TextArea {
+                    text: errorDialog.errorDetails
+                    readOnly: true
+                    selectByMouse: true
+                    wrapMode: TextEdit.Wrap
+                    font.family: "monospace"
+                    font.pixelSize: 11
+                }
+            }
         }
     }
 
-    component SpudMenu: Menu {
-        width: 270
-        padding: 4
-        background: Rectangle {
-            color: window.toolbar
-            border.color: window.borderColor
-            radius: 5
+    Timer {
+        id: searchTimer
+        interval: 20
+        repeat: true
+        running: false
+
+        onTriggered: {
+            const result = guiHandler.process_search_results()
+
+            if (result.got_result)
+                guiHandler.show_search_results()
+
+            if (result.is_finished)
+                stop()
         }
-        delegate: MenuEntry {}
     }
 
-    Action { id: openAction; text: "Open…"; shortcut: "Ctrl+O"; onTriggered: picker.open() }
-    Action { id: closeAction; text: "Close file"; shortcut: "Ctrl+W"; onTriggered: closeFile() }
-    Action { id: exitAction; text: "Exit"; shortcut: "Ctrl+Q"; onTriggered: Qt.quit() }
-    Action { id: findAction; text: "Find…"; shortcut: "Ctrl+F"; onTriggered: search.forceActiveFocus() }
-    Action { id: nextAction; text: "Find next"; shortcut: "F3"; onTriggered: handler.next_hit(1) }
-    Action { id: previousAction; text: "Find previous"; shortcut: "Shift+F3"; onTriggered: handler.next_hit(-1) }
-    Action { id: copyValueAction; text: mode === 0 ? "Copy value" : "Copy text row"; shortcut: "Ctrl+C"; enabled: !search.activeFocus && !jump.activeFocus; onTriggered: handler.copy_selected("value") }
-    Action { id: copyKeyAction; text: "Copy key"; shortcut: "Ctrl+Shift+C"; enabled: mode === 0 && !search.activeFocus && !jump.activeFocus; onTriggered: handler.copy_selected("key") }
-    Action { id: copyPathAction; text: mode === 0 ? "Copy JSON path" : "Copy location"; shortcut: "Ctrl+Alt+C"; enabled: !search.activeFocus && !jump.activeFocus; onTriggered: handler.copy_selected("path") }
-    Action { id: expandAction; text: "Expand"; shortcut: "Ctrl+Right"; enabled: mode === 0 && !search.activeFocus && !jump.activeFocus; onTriggered: handler.expand_selected(true) }
-    Action { id: collapseAction; text: "Collapse"; shortcut: "Ctrl+Left"; enabled: mode === 0 && !search.activeFocus && !jump.activeFocus; onTriggered: handler.expand_selected(false) }
-    Action { id: pathAction; text: "Path bar"; shortcut: "Ctrl+Shift+P"; checkable: true; checked: showPath; onTriggered: showPath = checked }
-    Action { id: statusAction; text: "Status bar"; shortcut: "Ctrl+Shift+B"; checkable: true; checked: showStatus; onTriggered: showStatus = checked }
-    Action { id: fullscreenAction; text: "Full screen"; shortcut: "F11"; onTriggered: toggleFullScreen() }
-    Action { id: shortcutsAction; text: "Keyboard Shortcuts"; shortcut: "F1"; onTriggered: shortcutsDialog.open() }
-    Shortcut { sequence: "Escape"; onActivated: {
-        if (search.activeFocus || jump.activeFocus) focusTree()
-        else if (window.visibility === Window.FullScreen) window.showNormal()
-    } }
-
+    // ============================================================================
+    // HEADER & MENU BAR
+    // ============================================================================
     header: Column {
+        width: parent.width
         spacing: 0
 
         MenuBar {
-            id: menuBar
             width: parent.width
-            height: 30
-            padding: 4
-            spacing: 4
-            background: Rectangle {
-                color: window.toolbar
-                Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: window.borderColor }
-            }
-            delegate: MenuBarItem {
-                id: menuItem
-                implicitWidth: label.implicitWidth + 16
-                implicitHeight: 25
-                contentItem: Text {
-                    id: label
-                    text: menuItem.text
-                    color: window.foreground
-                    font.pixelSize: 12
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
+
+            Menu {
+                title: "File"
+
+                MenuItem {
+                    text: "New"
+                    enabled: false // Requires a document-reset operation in GuiHandler.
                 }
-                background: Rectangle {
-                    radius: 5
-                    color: menuItem.highlighted ? window.selectedColor : menuItem.hovered ? window.hoverColor : "transparent"
+                MenuItem { action: openFileAction }
+
+                Menu {
+                    id: recentMenu
+                    title: "Open Recent"
+                    enabled: appSettings.recentFiles.length > 0
+
+                    Instantiator {
+                        model: appSettings.recentFiles
+
+                        delegate: MenuItem {
+                            text: modelData.split("/").pop()
+                            onTriggered: window.openJsonFile(modelData)
+                        }
+                        onObjectAdded: (index, object) => recentMenu.insertItem(index, object)
+                        onObjectRemoved: (index, object) => recentMenu.removeItem(object)
+                    }
+
+                    MenuSeparator {
+                        visible: appSettings.recentFiles.length > 0
+                    }
+                    MenuItem {
+                        text: "Clear Recent"
+                        visible: appSettings.recentFiles.length > 0
+                        onTriggered: appSettings.recentFiles = []
+                    }
                 }
+
+                MenuSeparator {}
+                MenuItem {
+                    text: "Save"
+                    enabled: false // No document-save API is currently exposed.
+                }
+                MenuItem {
+                    text: "Save As..."
+                    enabled: false
+                }
+                Menu {
+                    title: "Export"
+                    MenuItem { text: "Export as JSON"; enabled: false }
+                    MenuItem { text: "Export selected node"; enabled: false }
+                    MenuItem { text: "Export as CSV"; enabled: false }
+                }
+                MenuSeparator {}
+                MenuItem { text: "Close"; enabled: false }
+                MenuItem { action: exitAppAction }
             }
 
-            SpudMenu {
-                id: fileMenu
-                title: "File"
-                MenuEntry { action: openAction }
-                MenuEntry { action: closeAction }
-                MenuSeparator {}
-                MenuEntry { text: "Recent files"; enabled: false }
-                Instantiator {
-                    model: window.recentFiles
-                    delegate: MenuEntry {
-                        required property string modelData
-                        text: fileLabel(modelData)
-                        onTriggered: openFile(modelData)
-                    }
-                    onObjectAdded: (index, object) => fileMenu.insertItem(index + 4, object)
-                    onObjectRemoved: (index, object) => fileMenu.removeItem(object)
-                }
-                MenuEntry { text: "No recent files"; enabled: false; visible: window.recentFiles.length === 0 }
-                MenuEntry { text: "Clear recent files"; visible: window.recentFiles.length > 0; onTriggered: { handler.clear_recent(); window.recentFiles = JSON.parse(handler.recent_files()) } }
-                MenuSeparator {}
-                MenuEntry { action: exitAction }
-            }
-            SpudMenu {
+            Menu {
                 title: "Edit"
-                MenuEntry { action: copyKeyAction; visible: mode === 0 }
-                MenuEntry { action: copyValueAction }
-                MenuEntry { action: copyPathAction }
+                MenuItem { action: copyKeyAction }
+                MenuItem { action: copyValueAction }
+                MenuItem { action: copyPathAction }
+                MenuItem { text: "Select All"; enabled: false }
                 MenuSeparator {}
-                MenuEntry { action: findAction }
-                MenuEntry { action: nextAction }
-                MenuEntry { action: previousAction }
+                MenuItem { action: findAction }
+                MenuItem { action: findNextAction }
+                MenuItem { action: findPrevAction }
             }
-            SpudMenu {
+
+            Menu {
                 title: "View"
-                MenuEntry { text: "Tree"; checkable: true; checked: mode === 0; onTriggered: switchView(0) }
-                MenuEntry { text: "Text (formatted)"; checkable: true; checked: mode === 1; onTriggered: switchView(1) }
-                MenuEntry { text: "Raw source"; checkable: true; checked: mode === 2; onTriggered: switchView(2) }
-                MenuSeparator { visible: mode === 0 }
-                MenuEntry { action: expandAction; visible: mode === 0 }
-                MenuEntry { action: collapseAction; visible: mode === 0 }
-                MenuEntry { text: "Collapse all"; visible: mode === 0; onTriggered: handler.collapse_all() }
+                MenuItem {
+                    text: "Expand All"
+                    enabled: false // Requires an expand-all operation in GuiHandler.
+                }
+                MenuItem { action: expandNodeAction }
                 MenuSeparator {}
-                MenuEntry { action: pathAction }
-                MenuEntry { action: statusAction }
-                MenuEntry { action: fullscreenAction }
+                MenuItem {
+                    text: "Collapse All"
+                    enabled: false // Requires a collapse-all operation in GuiHandler.
+                }
+                MenuItem { action: collapseNodeAction }
+                MenuSeparator {}
+                MenuItem { text: "Tree View"; checkable: true; checked: true; enabled: false }
+                MenuItem { text: "Raw JSON View"; checkable: true; enabled: false }
+                MenuSeparator {}
+                MenuItem { action: toggleJsonPathBarAction }
+                MenuItem { action: toggleStatusBarAction }
+                MenuItem { text: "Show Types"; checkable: true; enabled: false }
+                MenuItem { text: "Word Wrap"; checkable: true; enabled: false }
+                MenuSeparator {}
+                MenuItem { text: "Refresh"; enabled: false }
+                MenuSeparator {}
+                MenuItem { action: fullScreenAction }
             }
-            SpudMenu {
+
+            Menu {
                 title: "Help"
-                MenuEntry { action: shortcutsAction }
+                MenuItem { action: showShortcutsAction }
                 MenuSeparator {}
-                MenuEntry { text: "Report a Bug"; onTriggered: Qt.openUrlExternally("https://github.com/xD-saleem/spud/issues") }
-                MenuEntry { text: "Request a Feature"; onTriggered: Qt.openUrlExternally("https://github.com/xD-saleem/spud/issues") }
-                MenuEntry { text: "GitHub Repository"; onTriggered: Qt.openUrlExternally("https://github.com/xD-saleem/spud") }
+                MenuItem {
+                    text: "Report a Bug"
+                    onTriggered: Qt.openUrlExternally("https://github.com/xD-saleem/spud/issues")
+                }
+                MenuItem {
+                    text: "Request a Feature"
+                    onTriggered: Qt.openUrlExternally("https://github.com/xD-saleem/spud/issues")
+                }
+                MenuItem {
+                    text: "GitHub Repository"
+                    onTriggered: Qt.openUrlExternally("https://github.com/xD-saleem/spud")
+                }
                 MenuSeparator {}
-                MenuEntry { text: "About Spud"; onTriggered: aboutDialog.open() }
+                MenuItem {
+                    text: "About Spud"
+                    onTriggered: aboutDialog.open()
+                }
             }
         }
 
-        Rectangle {
+        ToolBar {
             width: parent.width
-            height: 60
-            color: toolbar
-            Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: borderColor }
+            height: 58
+            padding: 0
+
+            background: Rectangle {
+                color: toolbarSurface
+                border.color: subtleBorder
+                border.width: 1
+            }
 
             RowLayout {
                 anchors.fill: parent
-                anchors.leftMargin: 16
-                anchors.rightMargin: 16
-                spacing: 12
+                anchors.leftMargin: 18
+                anchors.rightMargin: 18
+                spacing: 10
 
                 RowLayout {
-                    spacing: 8
+                    spacing: 9
+                    Layout.rightMargin: 8
+
                     Rectangle {
-                        Layout.preferredWidth: 32
-                        Layout.preferredHeight: 32
-                        radius: 8
+                        width: 30
+                        height: 30
+                        radius: 9
                         color: accent
+                        clip: true
+
                         Image {
                             anchors.centerIn: parent
-                            width: 24
-                            height: 24
-                            fillMode: Image.PreserveAspectFit
+                            width: 22
+                            height: 22
+
                             source: "qrc:/images/spud-icon.png"
+                            fillMode: Image.PreserveAspectFit
                             smooth: true
+                            mipmap: true
                         }
                     }
+
                     ColumnLayout {
                         spacing: 0
-                        Text { text: "spud"; font.pixelSize: 15; font.bold: true; color: foreground }
-                        Text { text: "JSON EXPLORER"; font.pixelSize: 9; color: muted }
+                        Text {
+                            text: "spud"
+                            color: primaryText
+                            font.pixelSize: 15
+                            font.bold: true
+                        }
+
+                        Text {
+                            text: "JSON EXPLORER"
+                            color: secondaryText
+                            font.pixelSize: 8
+                            font.letterSpacing: 1.2
+                        }
                     }
                 }
-
-                FlatButton { text: "Open…"; onClicked: picker.open() }
-
-                FlatButton {
-                    id: modeButton
-                    text: modeLabels[mode] + "  ▾"
-                    Layout.preferredWidth: 88
-                    checked: true
-                    onClicked: modeMenu.open()
-                    SpudMenu {
-                        id: modeMenu
-                        y: modeButton.height + 4
-                        width: 176
-                        MenuEntry { text: "Tree"; checkable: true; checked: mode === 0; onTriggered: switchView(0) }
-                        MenuEntry { text: "Text (formatted)"; checkable: true; checked: mode === 1; onTriggered: switchView(1) }
-                        MenuEntry { text: "Raw source"; checkable: true; checked: mode === 2; onTriggered: switchView(2) }
-                    }
-                }
-
-                Rectangle { Layout.preferredWidth: 1; Layout.preferredHeight: 28; color: borderColor }
-
-                FlatButton {
-                    text: "Aa"
-                    checkable: true
-                    ToolTip.text: "Case insensitive search"
-                    ToolTip.visible: hovered
-                    onToggled: handler.toggle_case_insensitive(checked)
-                }
-                Field {
-                    id: search
-                    Layout.fillWidth: true
-                    Layout.minimumWidth: 80
-                    placeholderText: "Search keys and values…"
-                    onAccepted: find()
-                }
-                FlatButton { text: "Find"; onClicked: find() }
-                FlatButton { text: "‹"; ToolTip.text: "Previous result"; ToolTip.visible: hovered; onClicked: handler.next_hit(-1) }
-                FlatButton { text: "›"; ToolTip.text: "Next result"; ToolTip.visible: hovered; onClicked: handler.next_hit(1) }
 
                 Rectangle {
-                    Layout.preferredHeight: 25
-                    Layout.preferredWidth: Math.max(42, hitText.implicitWidth + 16)
-                    radius: 5
-                    color: hoverColor
-                    Text { id: hitText; anchors.centerIn: parent; text: hitLabel; font.pixelSize: 11; color: foreground }
+                    Layout.preferredWidth: 1
+                    Layout.preferredHeight: 28
+                    color: subtleBorder
                 }
-                FlatButton { text: dark ? "☀" : "☾"; ToolTip.text: "Switch theme"; ToolTip.visible: hovered; onClicked: toggleTheme() }
+
+                ToolButton {
+                    id: caseInsensitiveButton
+                    text: "Aa"
+                    checkable: true
+                    implicitWidth: 34
+                    implicitHeight: 34
+                    ToolTip.visible: hovered
+                    ToolTip.text: "Case insensitive search"
+                    contentItem: Text {
+                        text: caseInsensitiveButton.text
+                        color: caseInsensitiveButton.checked ? accent : secondaryText
+                        font.pixelSize: 13
+                        font.bold: true
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                    }
+                    background: Rectangle {
+                        radius: 8
+                        color: caseInsensitiveButton.checked
+                            ? (isDarkMode ? "#263653" : "#edf2ff")
+                            : caseInsensitiveButton.hovered ? canvas : "transparent"
+                    }
+                    onClicked: guiHandler.toggle_case_insensitive(checked)
+                }
+
+                ToolButton {
+                    id: regexButton
+                    text: ".*"
+                    checkable: true
+                    implicitWidth: 34
+                    implicitHeight: 34
+                    ToolTip.visible: hovered
+                    ToolTip.text: "Regular expression search"
+                    contentItem: Text {
+                        text: regexButton.text
+                        color: regexButton.checked ? accent : secondaryText
+                        font.pixelSize: 13
+                        font.bold: true
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                    }
+                    background: Rectangle {
+                        radius: 8
+                        color: regexButton.checked
+                            ? (isDarkMode ? "#263653" : "#edf2ff")
+                            : regexButton.hovered ? canvas : "transparent"
+                    }
+                }
+
+                TextField {
+                    id: searchField
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: 760
+                    implicitHeight: 36
+                    placeholderText: "Search keys and values…"
+                    color: primaryText
+                    placeholderTextColor: secondaryText
+                    selectByMouse: true
+                    leftPadding: 13
+                    rightPadding: 12
+                    font.pixelSize: 13
+
+                    property bool hasSearched: false
+                    property string lastSearchText: ""
+
+                    background: Rectangle {
+                        color: isDarkMode ? "#111720" : "#f6f8fc"
+                        border.color: searchField.activeFocus ? accent : subtleBorder
+                        border.width: searchField.activeFocus ? 1.5 : 1
+                        radius: 10
+                    }
+
+                    onTextChanged: {
+                        if (text !== lastSearchText)
+                            hasSearched = false
+                    }
+                    onAccepted: {
+                        const query = text.trim()
+                        if (query.length === 0)
+                            return
+                        if (!hasSearched || query !== lastSearchText) {
+                            searchTimer.stop()
+                            guiHandler.search_keyword(query)
+                            lastSearchText = query
+                            hasSearched = true
+                            searchTimer.start()
+                        } else {
+                            guiHandler.next_search_result()
+                        }
+                    }
+                }
+
+                ToolButton {
+                    text: "‹"
+                    implicitWidth: 32
+                    implicitHeight: 34
+                    ToolTip.visible: hovered
+                    ToolTip.text: "Previous result"
+                    contentItem: Text {
+                        text: "‹"
+                        color: secondaryText
+                        font.pixelSize: 23
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                    }
+                    background: Rectangle {
+                        radius: 8
+                        color: parent.hovered ? canvas : "transparent"
+                    }
+                    onClicked: guiHandler.previous_search_result()
+                }
+
+                ToolButton {
+                    text: "›"
+                    implicitWidth: 32
+                    implicitHeight: 34
+                    ToolTip.visible: hovered
+                    ToolTip.text: "Next result"
+                    contentItem: Text {
+                        text: "›"
+                        color: secondaryText
+                        font.pixelSize: 23
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                    }
+                    background: Rectangle {
+                        radius: 8
+                        color: parent.hovered ? canvas : "transparent"
+                    }
+                    onClicked: guiHandler.next_search_result()
+                }
+
+                Rectangle {
+                    Layout.preferredWidth: 66
+                    Layout.preferredHeight: 28
+                    radius: 8
+                    color: isDarkMode ? "#252d3a" : "#f0f3f8"
+                    Text {
+                        id: searchPosition
+                        anchors.centerIn: parent
+                        text: "0/0"
+                        color: secondaryText
+                        font.pixelSize: 11
+                        font.family: "monospace"
+                    }
+                }
+
+                ToolButton {
+                    implicitWidth: 36
+                    implicitHeight: 36
+                    text: isDarkMode ? "☀" : "☾"
+                    ToolTip.visible: hovered
+                    ToolTip.text: "Switch to " + (isDarkMode ? "light" : "dark") + " theme"
+                    contentItem: Text {
+                        text: parent.text
+                        color: primaryText
+                        font.pixelSize: 19
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                    }
+                    background: Rectangle {
+                        radius: 9
+                        color: parent.hovered ? canvas : "transparent"
+                    }
+                    onClicked: isDarkMode = !isDarkMode
+                }
             }
         }
     }
 
+    // ============================================================================
+    // MAIN CONTENT & STATUS BARS
+    // ============================================================================
     ColumnLayout {
         anchors.fill: parent
         spacing: 0
 
-        RowLayout {
+        Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            spacing: 0
+            color: canvas
 
-            FocusScope {
-                id: viewport
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                focus: true
+            ListView {
+                id: jsonListView
+
+                anchors.fill: parent
+                model: guiHandler
+                currentIndex: -1
+                boundsBehavior: Flickable.StopAtBounds
                 clip: true
-                onWidthChanged: resizeTimer.restart()
-                onHeightChanged: resizeTimer.restart()
 
-                Keys.onPressed: event => {
-                    if (event.key === Qt.Key_Up) handler.select_step(-1)
-                    else if (event.key === Qt.Key_Down) handler.select_step(1)
-                    else if (event.key === Qt.Key_Left) handler.expand_selected(false)
-                    else if (event.key === Qt.Key_Right) handler.expand_selected(true)
-                    else if (event.key === Qt.Key_PageUp) handler.scroll_rows(-pageRows)
-                    else if (event.key === Qt.Key_PageDown) handler.scroll_rows(pageRows)
-                    else if (event.key === Qt.Key_Home) handler.select_boundary(false)
-                    else if (event.key === Qt.Key_End) handler.select_boundary(true)
-                    else return
-                    event.accepted = true
-                }
-
-                Rectangle { anchors.fill: parent; color: surface }
-
-                ListView {
-                    id: rows
-                    anchors.fill: parent
-                    model: handler
-                    interactive: false
-                    keyNavigationEnabled: false
-                    currentIndex: -1
-                    boundsBehavior: Flickable.StopAtBounds
-                    clip: true
-                    // Each model index is local to this page. The Rust session
-                    // retains global u64 row ordinals and expansion paths.
-                    delegate: Rectangle {
-                        id: row
-                        required property int index
-                        required property string rowNumber
-                        required property string displayLabel
-                        required property string highlightedLabel
-                        required property bool hasChildren
-                        required property bool expanded
-                        required property int depth
-                        required property bool searchHit
-
-                        width: rows.width
-                        height: 28
-                        readonly property bool chosen: ListView.isCurrentItem
-                        color: chosen ? selectedColor : searchHit ? (dark ? "#3b3420" : "#fff6d9") : rowMouse.containsMouse ? hoverColor : surface
-
-                        Rectangle { width: 3; height: parent.height; color: row.chosen ? accent : surface }
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: 3
-                            spacing: 0
-                            Item {
-                                Layout.preferredWidth: 79
-                                Layout.fillHeight: true
-                                Text {
-                                    anchors.fill: parent
-                                    anchors.rightMargin: 12
-                                    text: rowNumber
-                                    horizontalAlignment: Text.AlignRight
-                                    verticalAlignment: Text.AlignVCenter
-                                    font.family: "monospace"
-                                    font.pixelSize: 11
-                                    color: muted
-                                    elide: Text.ElideLeft
-                                }
-                                Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: borderColor }
-                            }
-                            Item {
-                                Layout.preferredWidth: (mode === 0 ? depth * 18 + 8 : 8)
-                                Layout.fillHeight: true
-                            }
-                            Item {
-                                visible: mode === 0
-                                Layout.preferredWidth: 22
-                                Layout.fillHeight: true
-                                Text {
-                                    visible: hasChildren
-                                    anchors.centerIn: parent
-                                    text: expanded ? "▾" : "▸"
-                                    color: muted
-                                    font.pixelSize: 13
-                                }
-                            }
-                            Item {
-                                Layout.fillHeight: true
-                                Layout.fillWidth: true
-                                clip: true
-                                Text {
-                                    anchors.fill: parent
-                                    text: highlightedLabel
-                                    textFormat: Text.RichText
-                                    font.family: "monospace"
-                                    font.pixelSize: 13
-                                    wrapMode: Text.NoWrap
-                                    verticalAlignment: Text.AlignVCenter
-                                    color: foreground
-                                }
-                            }
-                        }
-                        MouseArea {
-                            id: rowMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            acceptedButtons: Qt.LeftButton | Qt.RightButton
-                            onClicked: mouse => {
-                                focusTree()
-                                const arrowStart = 82 + depth * 18 + 8
-                                if (mouse.button === Qt.LeftButton && hasChildren && mouse.x >= arrowStart && mouse.x < arrowStart + 22)
-                                    handler.expand_local(index, !expanded)
-                                else {
-                                    handler.select_local(index)
-                                    if (mouse.button === Qt.RightButton) rowMenu.popup()
-                                }
-                            }
-                        }
+                onCurrentIndexChanged: {
+                    if (currentIndex >= 0 && currentIndex < count) {
+                        activeJsonPath = guiHandler.get_path(currentIndex)
                     }
                 }
 
-                SpudMenu {
-                    id: rowMenu
-                    MenuEntry { text: "Copy key"; visible: mode === 0; onTriggered: handler.copy_selected("key") }
-                    MenuEntry { text: mode === 0 ? "Copy value" : "Copy text row"; onTriggered: handler.copy_selected("value") }
-                    MenuEntry { text: mode === 0 ? "Copy JSON path" : "Copy location"; onTriggered: handler.copy_selected("path") }
-                }
+                Connections {
+                    target: guiHandler
 
-                Text {
-                    anchors.centerIn: parent
-                    visible: rows.count === 0
-                    text: !documentOpen ? "Drop a JSON, JSONL or NDJSON file here, or click Open…"
-                        : statusText.indexOf("INDEX ") >= 0 ? (mode === 1 ? "Preparing formatted text… Raw and Tree are available while indexing." : "Indexing file…")
-                        : totalRows > 0 ? "Waiting for indexed rows…" : mode === 0 ? "No visible JSON values" : "No indexed text"
-                    color: muted
-                    font.pixelSize: 13
-                    width: Math.min(implicitWidth, parent.width - 24)
-                    horizontalAlignment: Text.AlignHCenter
-                    wrapMode: Text.Wrap
-                }
+                    function onScrollToRow(row) {
+                        if (row < 0 || row >= jsonListView.count)
+                            return
 
-                WheelHandler {
-                    acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                    property real remainder: 0
-                    onWheel: event => {
-                        remainder -= event.pixelDelta.y !== 0 ? event.pixelDelta.y : event.angleDelta.y / 120 * 84
-                        let n = remainder < 0 ? Math.ceil(remainder / 28) : Math.floor(remainder / 28)
-                        if (n !== 0) {
-                            handler.scroll_rows(n)
-                            remainder -= n * 28
-                        }
-                        event.accepted = true
+                        jsonListView.currentIndex = row
+                        jsonListView.positionViewAtIndex(
+                            row, ListView.Contain
+                        )
+                    }
+
+                    function onSearchPositionChanged(current, total) {
+                        searchPosition.text = current + "/" + total
+                    }
+
+                    function onFileLoaded(fileSize, duration) {
+                        console.log("ON FILE LOADED:", fileSize, duration)
+                        fileSizeString = "SIZE  " + formatFileSize(fileSize)
+                        loadTimeString = "LOADED IN  " + duration
+                    }
+
+                    function formatFileSize(bytes) {
+                        if (bytes < 1024)
+                            return bytes + " B"
+                        if (bytes < 1024 * 1024)
+                            return (bytes / 1024).toFixed(2) + " KB"
+                        if (bytes < 1024 * 1024 * 1024)
+                            return (bytes / (1024 * 1024)).toFixed(2) + " MB"
+                        if (bytes < 1024 * 1024 * 1024 * 1024)
+                            return (bytes / (1024 * 1024 * 1024)).toFixed(2) + " GB"
+
+                        return (bytes / (1024 * 1024 * 1024 * 1024)).toFixed(2) + " TB"
+                    }
+
+                    function onErrorLoaded(errMessage) {
+                        errorDialog.showError(errMessage, errMessage, "Unable to open file")
                     }
                 }
 
-                DropArea {
-                    anchors.fill: parent
-                    onDropped: drop => {
-                        if (drop.hasUrls && drop.urls.length === 1 && drop.urls[0].toString().startsWith("file:")) {
-                            openFile(drop.urls[0])
-                            drop.acceptProposedAction()
-                        } else {
-                            message = "Drop one local JSON, JSONL or NDJSON file at a time."
-                        }
-                    }
+                ScrollBar.vertical: ScrollBar {
+                    policy: ScrollBar.AlwaysOn
+                }
+
+                delegate: Rectangle {
+                    id: rowDelegate
+
+                    required property int index
+                    required property int depth
+                    required property bool hasChildren
+                    required property bool expanded
+                    required property bool searchHit
+                    required property string displayLabel
+                    required property string highlightedLabel
+
+                    width: jsonListView.width
+                    height: 30
+                    color: ListView.isCurrentItem
+                        ? (isDarkMode ? "#202d43" : "#edf2ff")
+                        : (searchHit
+                           ? (isDarkMode ? "#3b3420" : "#fff6d9")
+                           : "transparent")
+
                     Rectangle {
+                        width: 3
+                        height: parent.height - 8
+                        radius: 2
+                        anchors.left: parent.left
+                        anchors.leftMargin: 2
+                        anchors.verticalCenter: parent.verticalCenter
+                        color: ListView.isCurrentItem ? accent : "transparent"
+                    }
+
+                    TapHandler {
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton
+                        onTapped: function(eventPoint, button) {
+                            jsonListView.currentIndex = index
+                            activeJsonPath = guiHandler.get_path(index)
+                            selectedJson = displayLabel
+                            if (button === Qt.RightButton)
+                                rowContextMenu.popup()
+                        }
+                    }
+
+                    RowLayout {
                         anchors.fill: parent
-                        color: "transparent"
-                        border.color: accent
-                        border.width: 2
-                        visible: parent.containsDrag
-                    }
-                }
-            }
+                        anchors.leftMargin: 8
+                        anchors.rightMargin: 12
+                        spacing: 0
 
-            Rectangle {
-                id: scrollTrack
-                Layout.preferredWidth: 13
-                Layout.fillHeight: true
-                color: canvas
-                Rectangle { width: 1; height: parent.height; color: borderColor }
-                readonly property real maxTop: Math.max(0, totalRows - pageRows)
-                readonly property real thumbHeight: totalRows === 0 ? height : Math.min(height, Math.max(20, height * pageRows / totalRows))
-                readonly property real travel: Math.max(0, height - thumbHeight)
-                Rectangle {
-                    x: 2
-                    y: scrollTrack.maxTop > 0 ? scrollTrack.travel * topRow / scrollTrack.maxTop : 0
-                    width: 8
-                    height: scrollTrack.thumbHeight
-                    color: muted
-                    radius: 4
-                }
-                MouseArea {
-                    anchors.fill: parent
-                    function move(y) {
-                        if (scrollTrack.travel > 0) handler.scroll_fraction((y - scrollTrack.thumbHeight / 2) / scrollTrack.travel)
-                    }
-                    onPressed: mouse => move(mouse.y)
-                    onPositionChanged: mouse => { if (pressed) move(mouse.y) }
-                }
-            }
-        }
+                        Text {
+                            Layout.preferredWidth: 42
+                            Layout.fillHeight: true
+                            text: (index + 1).toLocaleString(Qt.locale(), 'f', 0)
+                            color: ListView.isCurrentItem
+                                ? accent
+                                : (isDarkMode ? "#657187" : "#a0aabd")
+                            font.family: "monospace"
+                            font.pixelSize: 11
+                            font.weight: ListView.isCurrentItem ? Font.DemiBold : Font.Normal
+                            horizontalAlignment: Text.AlignRight
+                            verticalAlignment: Text.AlignVCenter
+                        }
 
-        Rectangle {
-            Layout.fillWidth: true
-            Layout.preferredHeight: 40
-            color: toolbar
-            Rectangle { width: parent.width; height: 1; color: borderColor }
-            RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: 12
-                anchors.rightMargin: 12
-                spacing: 8
-                Text {
-                    Layout.fillWidth: true
-                    Layout.minimumWidth: 0
-                    elide: Text.ElideRight
-                    font.pixelSize: 11
-                    color: muted
-                    text: fileName + "   ·   " + (totalRows === 0 ? 0 : topRow + 1) + "–" + Math.min(topRow + pageRows, totalRows) + " of " + totalRows
-                }
-                FlatButton { text: "⇤"; onClicked: handler.scroll_fraction(0) }
-                FlatButton { text: "Page ↑"; onClicked: handler.scroll_rows(-pageRows) }
-                FlatButton { text: "Page ↓"; onClicked: handler.scroll_rows(pageRows) }
-                FlatButton { text: "⇥"; onClicked: handler.scroll_fraction(1) }
-                Field { id: jump; Layout.preferredWidth: 125; placeholderText: "Go to row…"; inputMethodHints: Qt.ImhDigitsOnly; onAccepted: goToRow() }
-                FlatButton { text: "Go"; onClicked: goToRow() }
-                FlatButton { visible: mode !== 0; text: "Col 1"; onClicked: handler.reset_column() }
-                FlatButton { visible: mode !== 0; text: "←"; onClicked: handler.pan_text(-1) }
-                Text { visible: mode !== 0; text: columnText; color: foreground; font.pixelSize: 11 }
-                FlatButton { visible: mode !== 0; text: "→"; onClicked: handler.pan_text(1) }
-            }
-        }
+                        Rectangle {
+                            Layout.preferredWidth: 1
+                            Layout.fillHeight: true
+                            Layout.leftMargin: 12
+                            Layout.rightMargin: 12
+                            color: isDarkMode ? "#2a3240" : "#e9edf3"
+                        }
 
-        Rectangle {
-            visible: showPath
-            Layout.fillWidth: true
-            Layout.preferredHeight: 34
-            color: toolbar
-            Rectangle { width: parent.width; height: 1; color: borderColor }
-            RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: 16
-                anchors.rightMargin: 16
-                spacing: 12
-                Text { text: mode === 0 ? "PATH" : "LOCATION"; color: muted; font.pixelSize: 11 }
-                Text {
-                    Layout.fillWidth: true
-                    Layout.minimumWidth: 0
-                    text: currentPath
-                    color: accent
-                    font.pixelSize: 12
-                    font.family: "monospace"
-                    elide: Text.ElideRight
-                }
-                FlatButton { text: "Copy"; onClicked: handler.copy_selected("path") }
-            }
-        }
-
-        Rectangle {
-            visible: showStatus
-            Layout.fillWidth: true
-            Layout.preferredHeight: 32
-            color: toolbar
-            Rectangle { width: parent.width; height: 1; color: borderColor }
-            RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: 16
-                anchors.rightMargin: 16
-                Text { text: statusText; color: muted; font.pixelSize: 11; elide: Text.ElideRight; Layout.fillWidth: true }
-                Text { text: message; color: muted; font.pixelSize: 11; elide: Text.ElideRight; Layout.maximumWidth: window.width * 0.45 }
-            }
-        }
-    }
-
-    component SpudDialog: Dialog {
-        anchors.centerIn: Overlay.overlay
-        modal: true
-        focus: true
-        padding: 16
-        background: Rectangle { color: toolbar; border.color: borderColor; radius: 8 }
-        onClosed: focusTree()
-    }
-
-    SpudDialog {
-        id: shortcutsDialog
-        title: "Keyboard Shortcuts"
-        width: Math.min(window.width - 32, 480)
-        height: Math.min(window.height - 32, 650)
-        standardButtons: Dialog.Close
-        contentItem: ScrollView {
-            clip: true
-            ColumnLayout {
-                width: shortcutsDialog.availableWidth
-                spacing: 8
-                Repeater {
-                    model: [
-                        ["File", [["Open file", "Ctrl+O"], ["Close file", "Ctrl+W"], ["Exit", "Ctrl+Q"]]],
-                        ["Edit", [["Copy key (Tree)", "Ctrl+Shift+C"], ["Copy value / text row", "Ctrl+C"], ["Copy JSON path / location", "Ctrl+Alt+C"], ["Find", "Ctrl+F"], ["Find next", "F3"], ["Find previous", "Shift+F3"]]],
-                        ["Navigation", [["Select previous / next row", "↑ / ↓"], ["Collapse / expand or pan", "← / →"], ["Scroll a page", "Page Up / Down"], ["First / last row", "Home / End"]]],
-                        ["View", [["Collapse / expand node", "Ctrl+← / →"], ["Toggle path bar", "Ctrl+Shift+P"], ["Toggle status bar", "Ctrl+Shift+B"], ["Full screen", "F11"], ["Show shortcuts", "F1"]]]
-                    ]
-                    delegate: ColumnLayout {
-                        id: group
-                        required property var modelData
-                        Layout.fillWidth: true
-                        spacing: 8
-                        Text { text: group.modelData[0]; color: accent; font.bold: true; font.pixelSize: 13 }
-                        Repeater {
-                            model: group.modelData[1]
-                            delegate: RowLayout {
-                                required property var modelData
-                                Layout.fillWidth: true
-                                Text { text: modelData[0]; color: foreground; font.pixelSize: 12; Layout.fillWidth: true }
-                                Text { text: modelData[1]; color: muted; font.pixelSize: 12 }
+                        Item {
+                            Layout.preferredWidth: depth * 19
+                            Layout.fillHeight: true
+                            Repeater {
+                                model: depth
+                                delegate: Rectangle {
+                                    required property int index
+                                    x: index * 19 + 8
+                                    width: 1
+                                    height: parent.height
+                                    color: isDarkMode ? "#303949" : "#e8edf4"
+                                }
                             }
                         }
-                        SeparatorLine {}
+
+                        Item {
+                            Layout.preferredWidth: 22
+                            Layout.fillHeight: true
+                            Rectangle {
+                                anchors.centerIn: parent
+                                width: 17
+                                height: 17
+                                radius: 5
+                                visible: hasChildren
+                                color: expandArea.containsMouse
+                                    ? (isDarkMode ? "#35445c" : "#e3eaff")
+                                    : "transparent"
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: expanded ? "−" : "+"
+                                    color: secondaryText
+                                    font.pixelSize: 13
+                                    font.bold: true
+                                }
+                            }
+                            MouseArea {
+                                id: expandArea
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                enabled: hasChildren
+                                onClicked: {
+                                    jsonListView.currentIndex = index
+                                    activeJsonPath = guiHandler.get_path(index)
+                                    if (expanded)
+                                        guiHandler.collapse_json_node(index)
+                                    else
+                                        guiHandler.expand_json_node(index)
+                                }
+                            }
+                        }
+
+                        Text {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            text: highlightedLabel
+                            textFormat: Text.RichText
+                            font.family: "monospace"
+                            font.pixelSize: 13
+                            color: primaryText
+                            elide: Text.ElideRight
+                            verticalAlignment: Text.AlignVCenter
+                        }
+                    }
+
+                    Menu {
+                        id: rowContextMenu
+                        MenuItem {
+                            text: "Copy Key"
+                            onTriggered: guiHandler.copy_text_to_clipboard(false, index)
+                        }
+                        MenuItem {
+                            text: "Copy Value"
+                            onTriggered: guiHandler.copy_text_to_clipboard(true, index)
+                        }
+                        MenuItem {
+                            text: "Copy Path"
+                            onTriggered: guiHandler.copy_path_to_clipboard(index)
+                        }
                     }
                 }
             }
         }
-    }
 
-    SpudDialog {
-        id: aboutDialog
-        title: "About Spud"
-        width: Math.min(window.width - 32, 420)
-        standardButtons: Dialog.Close
-        contentItem: ColumnLayout {
-            spacing: 14
-            Image { source: "qrc:/images/spud-icon.png"; Layout.preferredWidth: 56; Layout.preferredHeight: 56; Layout.alignment: Qt.AlignHCenter; fillMode: Image.PreserveAspectFit }
-            Text { text: "Spud"; color: foreground; font.pixelSize: 22; font.bold: true; Layout.alignment: Qt.AlignHCenter }
-            Text { text: "A fast JSON, JSONL and NDJSON viewer"; color: muted; font.pixelSize: 13; Layout.alignment: Qt.AlignHCenter }
-            Text { text: "Rust + Qt/QML"; color: muted; Layout.alignment: Qt.AlignHCenter }
-            FlatButton { text: "GitHub Repository"; Layout.alignment: Qt.AlignHCenter; onClicked: Qt.openUrlExternally("https://github.com/xD-saleem/spud") }
+        // JSONPath bar
+        Rectangle {
+            visible: showJsonPathBar
+            Layout.fillWidth: true
+            height: 34
+            color: toolbarSurface
+            border.color: subtleBorder
+            border.width: 1
+
+            Text {
+                anchors.left: parent.left
+                anchors.leftMargin: 16
+                anchors.verticalCenter: parent.verticalCenter
+
+                text: "PATH  " + activeJsonPath
+                color: accent
+                font.family: "monospace"
+                font.pixelSize: 11
+                elide: Text.ElideMiddle
+                width: parent.width - 20
+            }
         }
-    }
 
-    SpudDialog {
-        id: errorDialog
-        title: "Unable to open file"
-        width: Math.min(window.width - 32, 480)
-        standardButtons: Dialog.Ok
-        contentItem: Text {
-            id: errorMessage
-            text: ""
-            wrapMode: Text.Wrap
-            font.pixelSize: 13
-            color: foreground
+        // Status bar
+        Rectangle {
+            visible: showStatusBar
+            Layout.fillWidth: true
+            height: 32
+            color: toolbarSurface
+            border.color: subtleBorder
+            border.width: 1
+
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 16
+                anchors.rightMargin: 16
+
+                Text {
+                    text: fileSizeString
+                    color: secondaryText
+                    font.pixelSize: 11
+                    verticalAlignment: Text.AlignVCenter
+                }
+
+                Item {
+                    Layout.fillWidth: true
+                }
+
+                Text {
+                    text: loadTimeString
+                    color: secondaryText
+                    font.pixelSize: 11
+                    verticalAlignment: Text.AlignVCenter
+                }
+            }
         }
     }
 }
+

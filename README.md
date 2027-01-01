@@ -1,10 +1,10 @@
 # 🥔 Spud
 
-**A fast, lightweight JSON and JSONL/NDJSON viewer built to handle massive files. No small potatoes here.**
+**A fast, lightweight JSON and JSONL/NDSON viewer built to handle massive files. No small potatoes here.**
 
 Spud is a performance-focused JSON viewer designed to make exploring large JSON files fast and effortless. Built with Rust and Qt/QML, it aims to deliver a responsive experience without getting mashed under the weight of huge datasets.
 
-I wrote the [original version of Spud in C++](https://github.com/xD-saleem/spud-cpp). Spud gave me the opportunity to experiment with Rust and its interoperability with Qt through CXX-Qt, while building something practical along the way.
+I originally wrote a similar application in C++, but wanted to explore something different. Spud gave me the opportunity to experiment with Rust and its interoperability with Qt through CXX-Qt, while building something practical along the way.
 
 Whether you're inspecting a tiny configuration file or digging through gigabytes of JSON, Spud is ready to tackle the lot.
 
@@ -26,12 +26,10 @@ That's an old machine handling a seriously massive file. Not bad for a little po
 
 Spud takes a different approach to handling JSON:
 
-- **Memory mapping** – Reads directly from the file instead of loading a full copy into RAM.
-- **Progressive indexing** – Scans in background workers and publishes sparse checkpoints.
-- **SIMD scanning** – Uses SSE2 on x86-64 with a portable fallback on other architectures.
-- **Virtual rows** – Fetches only the current viewport; expanding or scrolling does not create a model row for every element.
-- **Background search** – Uses Aho-Corasick with parallel matching, and reveals only the ancestors of a result.
-- **Formatted and raw views** – Generate visible lines on demand from the same engine.
+- **Memory mapping** – Uses `mmap` to access file contents without copying the entire file into an application-managed buffer.
+- **Lazy node discovery** – Discovers the children of objects and arrays when they're expanded, rather than building the entire JSON tree upfront.
+- **Byte offsets** – Nodes reference positions in the original file, allowing keys and values to be accessed directly.
+- **Efficient matching** – Uses Aho-Corasick for case-insensitive keyword searches and byte-oriented matching for case-sensitive searches.
 
 Less loading, less overhead, more digging.
 
@@ -70,53 +68,17 @@ git clone https://github.com/xD-saleem/spud.git
 cd spud
 ```
 
-Install Rust 1.95 or newer and Qt 6.8 or newer, including the Qt Base and Declarative development packages. On Fedora:
+Build the application:
 
 ```bash
-sudo dnf install gcc-c++ qt6-qtbase-devel qt6-qtdeclarative-devel
 cargo build --release
 ```
 
-On Arch Linux:
-
-```bash
-sudo pacman -S --needed base-devel qt6-base qt6-declarative
-cargo build --release
-```
-
-Run the application:
-
-```bash
-cargo run --release
-cargo run --release -- path/to/file.json
-```
-
-If your graphics driver cannot initialize a Qt Quick GPU backend, Spud can use software rendering:
-
-```bash
-QT_QUICK_BACKEND=software cargo run --release
-```
-
-Run the parser and viewport tests without Qt installed:
-
-```bash
-cargo test --no-default-features --lib
-```
-
-With Qt installed, run the entire test suite:
+Run the tests:
 
 ```bash
 cargo test
 ```
-
-### Source layout
-
-- `src/json_viewer_engine/` — the uploaded Rust engine, with indexing, syntax, navigation, search, storage and session modules.
-- `src/gui_handler/` — Qt-independent viewport and selection state, and the existing recent-file history.
-- `src/qobject.rs` — CXX-Qt list model and Qt-facing commands.
-- `qml/main.qml` — the Spud-GUI design implemented in QML.
-- `tests/testdata/` — the uploaded parser test data.
-
 
 ## 🖥️ Tested On
 

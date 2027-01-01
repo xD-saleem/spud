@@ -1,42 +1,25 @@
 [package]
 name = "spud"
-version = "0.1.9"
+version = "0.1.8"
 description = "Fast Json Viewer init"
 authors = ["slim <saleemadat@gmail.com>"]
 license = "MIT"
 edition = "2024"
-rust-version = "1.95"
-
-[features]
-default = ["qt"]
-qt = ["dep:cxx", "dep:cxx-qt", "dep:cxx-qt-lib", "dep:cxx-qt-build", "dep:url"]
-
-[[bin]]
-name = "spud"
-path = "src/main.rs"
-required-features = ["qt"]
 
 [dependencies]
 aho-corasick = "1.1.5"
-memmap2 = "0.9.12"
-memchr = "2.8.3"
-crossbeam-channel = "0.5.17"
-rayon = "1.12.0"
-thiserror = "2.0.21"
-serde_json = "1.0.154"
-cxx = { version = "1", optional = true }
-cxx-qt = { version = "0.10.0", optional = true }
-cxx-qt-lib = { version = "0.10.0", features = ["qt_gui", "qt_qml"], optional = true }
-url = { version = "2", optional = true }
+bstr = "1.13.1"
+memmap2 = "0.9"
+cxx = "1"
+cxx-qt = "0.10.0"
+cxx-qt-lib = { version = "0.10.0", features = ["qt_gui", "qt_qml"] }
+url = "2"
 
 [build-dependencies]
-cxx-qt-build = { version = "0.10.0", optional = true }
-
-[dev-dependencies]
-proptest = "1.12.0"
+cxx-qt-build = "0.10.0"
 
 [profile.release]
 opt-level = 3
-lto = "thin"
-codegen-units = 8
-panic = "unwind"
+lto = "fat"
+codegen-units = 1
+panic = "abort"

@@ -61,7 +61,7 @@ jobs:
         if: startsWith(matrix.os, 'ubuntu')
         run: |
           sudo apt-get update || true
-          sudo apt-get install -y libgl1-mesa-dev libxkbcommon-dev lld
+          sudo apt-get install -y libgl1-mesa-dev libxkbcommon-dev
 
       - name: Install Qt
         uses: jurplel/install-qt-action@v4
@@ -96,20 +96,16 @@ jobs:
           New-Item -ItemType Directory -Force -Path dist, deploy-win | Out-Null
           Copy-Item "target/${{ matrix.target }}/release/spud.exe" dist/
           Copy-Item "target/${{ matrix.target }}/release/spud.exe" deploy-win/
-          windeployqt --release --qmldir qml deploy-win/spud.exe
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          foreach ($file in 'Qt6Core.dll', 'Qt6Quick.dll', 'platforms/qwindows.dll') {
-            if (!(Test-Path "deploy-win/$file" -PathType Leaf)) {
-              throw "Qt deployment is missing $file"
-            }
-          }
+          windeployqt --qmldir qml deploy-win/spud.exe
           Remove-Item deploy-win/spud.exe
 
-          # Map the Qt directory contents to the install root for both installers.
-          Copy-Item Packager.toml Packager.windows.toml
-          Add-Content Packager.windows.toml @('', '[[resources]]', 'src = "deploy-win"', 'target = ""')
-          cargo packager --release --target ${{ matrix.target }} -c Packager.windows.toml --formats nsis,wix
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem -Path deploy-win -Directory -Recurse |
+            Sort-Object { $_.FullName.Length } -Descending |
+            Where-Object { @(Get-ChildItem -LiteralPath $_.FullName -Force).Count -eq 0 } |
+            Remove-Item -Force
+
+          Get-ChildItem -Path deploy-win -Recurse -Force
+          cargo packager --release --target ${{ matrix.target }} -c Packager.toml --formats nsis,wix
           Remove-Item dist/spud.exe -ErrorAction SilentlyContinue
 
       # --- MACOS: Bundle .app -> run macdeployqt -> build .dmg ---
