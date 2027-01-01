@@ -1,26 +1,11 @@
-//! Virtualized row model: stores only the EXPANDED nodes (memory proportional to user
-//! actions).
-//!
-//! Rows: children of the virtual root (depth 0), followed by the children of expanded
-//! containers in pre-order. There are no closing-bracket rows. A row is identified by its
-//! ordinal path.
-//!
-//! `row → path`: per-level binary search over prefix sums of the expanded children,
-//! O(depth × log E). Every mutation is iterative (deep chains cause no stack overflow).
-
 #[derive(Debug, Default)]
 struct Exp {
     child_count: u64,
-    /// Expanded children, sorted by ordinal.
     kids: Vec<(u64, Exp)>,
-    /// `prefix[i]` = total visible row count of the subtrees of `kids[..i]`.
     prefix: Vec<u64>,
-    /// Visible rows under this node (excluding itself).
     rows: u64,
 }
 
-/// Iterative drop: recursively dropping an expanded chain tens of thousands of levels deep would
-/// overflow the stack.
 impl Drop for Exp {
     fn drop(&mut self) {
         let mut stack = std::mem::take(&mut self.kids);
@@ -65,7 +50,6 @@ pub struct RowModel {
 }
 
 impl RowModel {
-    /// `root_children`: child count of the virtual root (grows during indexing).
     pub fn new(root_children: u64) -> Self {
         Self {
             root: Exp::leaf(root_children),
@@ -76,7 +60,6 @@ impl RowModel {
         self.root.rows
     }
 
-    /// Number of expanded nodes (excluding the root) — memory diagnostics and tests.
     #[cfg(test)]
     pub fn expanded_count(&self) -> usize {
         let mut n = 0;
@@ -88,9 +71,6 @@ impl RowModel {
         n
     }
 
-    /// Paths of the expanded nodes in pre-order (parent before its children), at most `limit`.
-    /// Every prefix is ancestor-closed: all ancestors of every returned path are included — so
-    /// replaying them in order (after a reload) can always expand them.
     #[cfg(test)]
     pub fn expanded_paths(&self, limit: usize) -> Vec<Vec<u64>> {
         let mut out = Vec::new();
@@ -115,7 +95,6 @@ impl RowModel {
         out
     }
 
-    /// Row → ordinal path.
     pub fn resolve(&self, row: u64) -> Option<Vec<u64>> {
         let mut out = Vec::new();
         let mut e = &self.root;
@@ -124,7 +103,6 @@ impl RowModel {
             if r >= e.rows {
                 return None;
             }
-            // First expanded child whose row is > r (binary search over the monotonic kid_row).
             let (mut lo, mut hi) = (0usize, e.kids.len());
             while lo < hi {
                 let mid = lo + (hi - lo) / 2;
@@ -156,7 +134,6 @@ impl RowModel {
         }
     }
 
-    /// Path → row. `None` if an ancestor is not expanded or an ordinal is invalid.
     pub fn row_of(&self, path: &[u64]) -> Option<u64> {
         let mut e = &self.root;
         let mut total = 0u64;
@@ -196,8 +173,6 @@ impl RowModel {
         true
     }
 
-    /// Walks down the path (creating a missing node with the child count from `create(depth)`
-    /// if that is `Some`), applies `f`, then recomputes the sums bottom-up.
     fn walk_mut(
         &mut self,
         path: &[u64],
@@ -248,7 +223,6 @@ impl RowModel {
         ok
     }
 
-    /// Expands a node (its ancestors must already be expanded).
     pub fn expand(&mut self, path: &[u64], child_count: u64) -> bool {
         if path.is_empty() {
             return false;
@@ -257,7 +231,6 @@ impl RowModel {
         self.walk_mut(path, |d| (d == last).then_some(child_count), |_| {})
     }
 
-    /// Collapses the node together with its entire expanded subtree.
     pub fn collapse(&mut self, path: &[u64]) -> bool {
         let Some((&last, parent)) = path.split_last() else {
             return false;
@@ -276,23 +249,17 @@ impl RowModel {
         removed
     }
 
-    /// Updates the child count of an expanded node (or `[]` = root) (growing big container).
     pub fn set_count(&mut self, path: &[u64], child_count: u64) -> bool {
         self.walk_mut(
             path,
             |_| None,
             |e| {
                 e.child_count = child_count;
-                // If the child count shrinks, drop expanded children that no longer exist.
                 e.kids.retain(|(o, _)| *o < child_count);
             },
         )
     }
 
-    /// Editing (ARCHITECTURE.md §7.2): the children `[at, at + removed)` of container `path` are
-    /// replaced by `inserted` new children. Expanded subtrees of the removed ones are dropped;
-    /// ordinals of later expanded children shift by `inserted − removed`. `false` if the
-    /// container is not expanded (the root `[]` always is) — then there is nothing to adjust.
     #[cfg(test)]
     pub fn splice_children(&mut self, path: &[u64], at: u64, removed: u64, inserted: u64) -> bool {
         if !self.is_expanded(path) {
@@ -314,8 +281,6 @@ impl RowModel {
         )
     }
 
-    /// Jump to a hit: expands ONLY the target's ancestors (not the target itself, nor other
-    /// branches), then returns the target's row. `count_of(path)`: that container's child count.
     #[cfg(test)]
     pub fn reveal(&mut self, path: &[u64], mut count_of: impl FnMut(&[u64]) -> u64) -> Option<u64> {
         if let Some((_, ancestors)) = path.split_last()
@@ -331,9 +296,6 @@ impl RowModel {
         self.row_of(path)
     }
 
-    /// "Expand all" with limits: at most `max_new` new nodes, `max_depth` levels deep.
-    /// `containers_of(path)`: list of container children (ordinal, child count) — the caller is
-    /// responsible for bounding this too for huge containers.
     #[cfg(test)]
     pub fn expand_all(
         &mut self,

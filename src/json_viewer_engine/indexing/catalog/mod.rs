@@ -1,6 +1,3 @@
-//! Indexing: sequential and parallel (reader → rayon Pass A/B → order-preserving builder)
-//! drivers.
-
 mod builder;
 mod parallel;
 mod skeleton;
@@ -25,18 +22,10 @@ use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-/// Events sent to the UI.
 #[derive(Debug)]
 pub enum IndexEvent {
     Delta(SkeletonDelta),
     Failed(String),
-}
-
-/// UTF-8 BOM.
-pub const BOM: [u8; 3] = [0xEF, 0xBB, 0xBF];
-
-pub fn has_bom(bytes: &[u8]) -> bool {
-    bytes.starts_with(&BOM)
 }
 
 struct Work {
@@ -100,8 +89,6 @@ fn reader_loop<R: Read>(
     let ndjson = cfg.format == Format::Ndjson;
     let mut k = 0usize;
     let mut offset = 0u64;
-    // The first chunk is at least 3 bytes so the BOM is seen whole (chunk boundaries do not
-    // affect the result).
     let mut size = cfg.first_chunk_size.max(BOM.len());
     loop {
         if cancel.load(Ordering::Relaxed) {
@@ -118,7 +105,6 @@ fn reader_loop<R: Read>(
         };
         work.buf.truncate(n);
         if k == 0 && has_bom(&work.buf) {
-            // UTF-8 BOM → spaces: positions don't shift; the tokenizer sees whitespace.
             if let Some(head) = work.buf.get_mut(..BOM.len()) {
                 head.fill(b' ');
             }
@@ -150,11 +136,6 @@ fn reader_loop<R: Read>(
     }
 }
 
-/// Parallel indexing from a reader. Blocks until done; deltas go to `sink`.
-///
-/// Threads: 1 reader (sequential `read`), rayon pool (Pass A, Pass B), the calling thread
-/// runs the builder. RAM ceiling: `in_flight × (chunk + tokens)`; a buffer is only returned
-/// after the builder.
 pub fn index_stream<R: Read + Send>(
     reader: R,
     file_len: u64,
@@ -169,11 +150,7 @@ pub fn index_stream<R: Read + Send>(
         let (free_tx, free_rx) = bounded::<Work>(cfg.in_flight);
         for _ in 0..cfg.in_flight {
             let work = Work {
-                // The buffer reading the first (larger) block grows once; the rest match the
-                // chunk size.
                 buf: Vec::with_capacity(cfg.chunk_size),
-                // Pre-sized to the expected size (typically ~0.27 tokens/byte in JSON), so
-                // doubling growth doesn't allocate 2× as much per chunk.
                 toks: ChunkTokens {
                     positions: Vec::with_capacity(cfg.chunk_size / 3),
                     string_resets: Vec::new(),
@@ -187,8 +164,6 @@ pub fn index_stream<R: Read + Send>(
         }
         let reader_tx = msg_tx.clone();
         s.spawn(move || reader_loop(reader, cfg, &free_rx, &reader_tx, cancel));
-        // Pass B tasks send on this same channel; the builder thread holds the sender, so the
-        // channel never closes — cancellation is noticed via a timeout.
         let b_tx = msg_tx;
 
         let mut builder = Builder::new(cfg, file_len);
@@ -222,7 +197,6 @@ pub fn index_stream<R: Read + Send>(
                     parity,
                 } => {
                     pending_a.insert(k, (start, work, parity));
-                    // Sequential prefix: one state transition (2 bits) per chunk, O(1).
                     while let Some((start, mut work, parity)) = pending_a.remove(&next_a) {
                         let entry = state;
                         state = parity.apply(state);
@@ -235,8 +209,6 @@ pub fn index_stream<R: Read + Send>(
                                 work.toks.clear();
                                 let exit = scan::tokenize(&work.buf, entry, ndjson, &mut work.toks);
                                 LineCounts::compute(&work.buf, start, stride, &mut work.lines);
-                                // Parallel Stage 2: the chunk's local build happens here, on
-                                // the worker.
                                 work.stage2 = local_stage2(&work.buf, start, &work.toks, &task_cfg);
                                 exit
                             }));
@@ -269,7 +241,6 @@ pub fn index_stream<R: Read + Send>(
                             &work.lines,
                         );
                         since_delta += work.buf.len() as u64;
-                        // The buffer goes back to the pool; fine if the reader has already exited.
                         let _ = free_tx.send(work);
                         next_b += 1;
                         if first || since_delta >= cfg.delta_bytes {
@@ -282,7 +253,6 @@ pub fn index_stream<R: Read + Send>(
                 Msg::ReaderDone { chunks, bytes } => {
                     total_chunks = Some(chunks);
                     if bytes != file_len {
-                        // The file shrank while reading: the actually read length counts.
                         builder.set_file_len(bytes);
                     }
                 }
@@ -296,18 +266,10 @@ pub fn index_stream<R: Read + Send>(
     })
 }
 
-/// Opens a file for sequential reading by the indexer / search.
-///
-/// Deliberately NO `FILE_FLAG_SEQUENTIAL_SCAN` on Windows: measured (`examples/diskread.rs`,
-/// 7200 rpm HDD, 32 GiB RAM), Windows did not keep pages read with the flag in the cache —
-/// a second open of a 1 GiB file also came from disk (199 MiB/s), without the flag from the
-/// cache (8 GiB/s). The flag did not change cold read speed (134–197 MiB/s on alternating
-/// ranges in both cases, varying with disk location).
 pub fn open_sequential(path: &Path) -> std::io::Result<std::fs::File> {
     std::fs::File::open(path)
 }
 
-/// Background indexing handle. Stops the indexer on drop.
 pub struct IndexHandle {
     pub events: Receiver<IndexEvent>,
     cancel: Arc<AtomicBool>,
@@ -325,8 +287,6 @@ impl Drop for IndexHandle {
     }
 }
 
-/// Indexes the file on a background thread; events arrive on the returned channel.
-/// `file_len`: length at open time (as mmapped) — we never read more than this.
 pub fn spawn_index_file(
     path: &Path,
     file_len: u64,
@@ -366,3 +326,9 @@ pub fn spawn_index_file(
 mod pretty_tests;
 #[cfg(test)]
 pub(crate) mod tests;
+
+pub const BOM: [u8; 3] = [0xEF, 0xBB, 0xBF];
+
+pub fn has_bom(bytes: &[u8]) -> bool {
+    bytes.starts_with(&BOM)
+}

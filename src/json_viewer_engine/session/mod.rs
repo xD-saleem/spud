@@ -1,6 +1,3 @@
-//! Read-only adaptation of jsonviewer's OpenDoc: progressive indexing and a
-//! sparse, virtual row model. No full Vec of document nodes is constructed.
-
 mod formatted;
 mod opening;
 mod raw_view;
@@ -63,7 +60,6 @@ impl JsonViewerEngine {
         self.source.len()
     }
 
-    /// Apply a bounded number of events each frame, never wait on the UI thread.
     pub fn pump(&mut self) -> bool {
         let Some(handle) = &self.index else {
             return false;

@@ -1,6 +1,5 @@
 use super::*;
-use crate::json_viewer_engine::indexing::catalog::index_slice;
-use crate::json_viewer_engine::indexing::catalog::tests::{json_value, small_cfg};
+use crate::json_viewer_engine::indexing::catalog::tests::{index_slice, json_value, small_cfg};
 use crate::json_viewer_engine::syntax::strings::{decode_string, raw_slice};
 use proptest::prelude::*;
 use serde_json::Value;
@@ -17,8 +16,6 @@ fn kind_of(v: &Value) -> Kind {
     }
 }
 
-/// Full traversal via the Doc API, compared against the serde value; also `locate` for every
-/// leaf.
 fn walk(doc: &Doc<'_>, node: NodeRef, v: &Value, path: &mut Vec<ChildInfo>) {
     let items: Vec<(Option<&String>, &Value)> = match v {
         Value::Array(a) => a.iter().map(|x| (None, x)).collect(),
@@ -28,7 +25,6 @@ fn walk(doc: &Doc<'_>, node: NodeRef, v: &Value, path: &mut Vec<ChildInfo>) {
     assert_eq!(doc.child_count(node), items.len() as u64);
     let kids = doc.children(node, 0, items.len() + 5);
     assert_eq!(kids.len(), items.len());
-    // Random access from the middle == slice of the full list.
     if items.len() > 2 {
         let mid = items.len() as u64 / 2;
         assert_eq!(
@@ -56,9 +52,6 @@ fn walk(doc: &Doc<'_>, node: NodeRef, v: &Value, path: &mut Vec<ChildInfo>) {
             }
             _ => {}
         }
-        // locate: an offset pointing inside the value returns exactly this path.
-        // For strings we point inside; for containers at the opening bracket (inside would
-        // already be a child).
         let probe = info.value + u64::from(matches!(val, Value::String(_)));
         let located = doc.locate(probe);
         let want: Vec<u64> = path.iter().map(|p| p.ordinal).collect();
@@ -90,7 +83,6 @@ fn json_path_and_locate() {
     assert_eq!(doc.json_path(&path), "$.users[1]['e mail']");
     let at = memchr::memmem::find(src, b"a@x").unwrap() as u64;
     assert_eq!(doc.json_path(&doc.locate(at)), "$.users[0].email");
-    // Offset pointing at punctuation: the containing container is the hit.
     assert_eq!(doc.json_path(&doc.locate(9)), "$.users");
 }
 

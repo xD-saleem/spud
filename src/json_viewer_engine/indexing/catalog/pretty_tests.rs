@@ -1,12 +1,10 @@
-//! Pretty line counts (`PrettyLines`) against an independent recursive oracle and against
-//! `serde_json::to_string_pretty`.
+use crate::json_viewer_engine::indexing::catalog::tests::index_reference;
 
 use super::tests::{json_value, small_cfg};
 use super::*;
 use proptest::prelude::*;
 use serde_json::Value;
 
-/// Oracle tree of a valid JSON text: spans and children only.
 struct ONode {
     start: u64,
     end: u64,
@@ -107,7 +105,6 @@ impl Parser<'_> {
     }
 }
 
-/// (lines, saved) of a node, by the definition in `PrettyLines`.
 fn lines_of(n: &ONode) -> (u64, u64) {
     if n.children.is_empty() {
         return (1, 0);
@@ -135,8 +132,6 @@ fn find(n: &ONode, start: u64) -> Option<&ONode> {
         .find_map(|c| find(c, start))
 }
 
-/// Checks every container's totals and every checkpoint's marks against the oracle `roots`
-/// (the virtual root's children).
 fn check(skel: &Skeleton, roots: &[ONode]) {
     assert!(skel.complete);
     for (i, c) in skel.containers.iter().enumerate() {
@@ -193,8 +188,8 @@ fn parse_all(bytes: &[u8]) -> Vec<ONode> {
 }
 
 fn all_drivers(bytes: &[u8], cfg: &IndexConfig) -> [Skeleton; 3] {
-    let reference = index_reference(bytes, cfg);
-    let staged = index_slice_staged(bytes, cfg).unwrap();
+    let reference = tests::index_reference(bytes, cfg);
+    let staged = tests::index_slice_staged(bytes, cfg).unwrap();
     let cancel = std::sync::atomic::AtomicBool::new(false);
     let mut applied = Skeleton::empty(cfg.format, bytes.len() as u64, cfg.line_stride);
     let stream = index_stream(
@@ -213,9 +208,7 @@ fn all_drivers(bytes: &[u8], cfg: &IndexConfig) -> [Skeleton; 3] {
 fn simple_counts() {
     let doc = br#"{"a": [1, 2, 3], "b": {"c": [], "d": [{"e": 1}]}, "f": {}}"#;
     let skel = index_reference(doc, &small_cfg(Format::Json, 16));
-    // { / "a": [ 1 2 3 ] / "b": { "c": [] / "d": [ { "e": 1 } ] } / "f": {} / }
     assert_eq!(skel.containers[0].pretty.lines, 16);
-    // [1, 2, 3] -> 4 lines saved, {"e": 1} -> 2 lines saved.
     assert_eq!(skel.containers[0].pretty.saved, 6);
     check(&skel, &parse_all(doc));
 }
@@ -230,7 +223,6 @@ fn deep_and_big_documents() {
     for skel in all_drivers(&bytes, &small_cfg(Format::Json, 64)) {
         check(&skel, &parse_all(&bytes));
     }
-    // Multi-megabyte record array with default thresholds (real checkpoints, real stitch).
     let recs: Vec<Value> = (0..40_000)
         .map(
             |i| serde_json::json!({"id": i, "xyz": [i, i + 1, i + 2], "tags": [], "o": {"k": "v"}}),
@@ -252,7 +244,6 @@ fn deep_and_big_documents() {
 
 #[test]
 fn malformed_input_counts_are_consistent() {
-    // Truncated: containers close as truncated, keep a closing line, never inline.
     let doc = br#"{"a": [1, 2"#;
     let skel = index_reference(doc, &small_cfg(Format::Json, 8));
     assert_eq!(skel.containers[0].pretty.lines, 6);

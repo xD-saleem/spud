@@ -627,9 +627,9 @@ mod tests {
         time::{Duration, Instant},
     };
 
-    fn fixture(name: &str) -> PathBuf {
+    fn testdata(name: &str) -> PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("tests/fixtures")
+            .join("tests/testdata")
             .join(name)
     }
 
@@ -649,7 +649,7 @@ mod tests {
     fn loaded(name: &str) -> GuiHandlerRust {
         let mut state = GuiHandlerRust::default();
         state.set_viewport(32, 100);
-        state.open(&fixture(name)).unwrap();
+        state.open(&testdata(name)).unwrap();
         wait_for(&mut state, |s| {
             s.engine.as_ref().is_some_and(|d| !d.indexing())
         });
@@ -736,7 +736,7 @@ mod tests {
     fn failed_open_preserves_existing_document() {
         let mut state = loaded("obj.json");
         let old = state.count();
-        assert!(state.open(&fixture("missing-file.json")).is_err());
+        assert!(state.open(&testdata("missing-file.json")).is_err());
         assert_eq!(state.count(), old);
         assert_eq!(state.filename(), "obj.json");
     }

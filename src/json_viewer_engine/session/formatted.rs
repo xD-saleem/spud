@@ -8,13 +8,10 @@ pub struct PrettyRow {
 }
 
 impl JsonViewerEngine {
-    /// Exact pretty-printed line count, available after indexing.
     pub fn pretty_count(&self) -> u64 {
         self.nav().text_line_count(Layout::default()).unwrap_or(0)
     }
 
-    /// Only materialize the requested viewport. The index supplies line counts
-    /// and checkpoints so distant pages do not require formatting all prior rows.
     pub fn pretty_visible(&mut self, top: u64, count: usize) -> Vec<PrettyRow> {
         let count = count.min(MAX_VISIBLE_ROWS);
         if let Some((r, n, rows)) = &self.pretty_cache

@@ -1,6 +1,6 @@
 use super::*;
 use crate::json_viewer_engine::{
-    Format, IndexConfig, indexing::catalog::index_slice, storage::file::Mode,
+    Format, IndexConfig, indexing::catalog::tests::index_slice, storage::file::Mode,
 };
 use std::io::Write;
 
@@ -20,7 +20,7 @@ fn partial_minified_line_is_replaced_when_index_finishes() {
         let cfg = IndexConfig::new(Format::Ndjson);
         let mut partial = index_slice(&text.as_bytes()[..80_000], &cfg).unwrap();
         partial.complete = false;
-        partial.long_lines.clear(); // unfinished line not published yet
+        partial.long_lines.clear();
         let mut layout = TextLayout::new(&source, &partial);
         assert_eq!(layout.count(), 80_000u64.div_ceil(WRAP_BYTES));
         assert_eq!(

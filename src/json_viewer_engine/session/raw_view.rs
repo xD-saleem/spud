@@ -2,7 +2,6 @@ use super::{COPY_LIMIT, JsonViewerEngine, MAX_VISIBLE_ROWS};
 use crate::json_viewer_engine::presentation::raw_lines::{TextLayout, TextRow};
 
 impl JsonViewerEngine {
-    /// Initialise the text layout only when requested.
     pub fn enable_text(&mut self) {
         if self.text_layout.is_none() {
             self.text_layout = Some(TextLayout::new(&self.source, &self.skeleton));

@@ -1,9 +1,5 @@
-//! Byte view with absolute file offsets. The parser and text extraction access data through
-//! this, so the same code runs on memory-mapped files and borrowed in-memory bytes.
-
 use std::ops::{Bound, Range, RangeBounds};
 
-/// A contiguous slice of the file, addressed by absolute offsets.
 #[derive(Clone, Copy, Debug)]
 pub struct Bytes<'a> {
     data: &'a [u8],
@@ -12,7 +8,6 @@ pub struct Bytes<'a> {
 }
 
 impl<'a> Bytes<'a> {
-    /// The whole file (mmap / in-memory data).
     pub fn whole(data: &'a [u8]) -> Self {
         Self {
             data,
@@ -21,7 +16,6 @@ impl<'a> Bytes<'a> {
         }
     }
 
-    /// The `[base, base + data.len())` slice of the file.
     pub fn window(data: &'a [u8], base: u64, file_len: u64) -> Self {
         Self {
             data,
@@ -30,14 +24,11 @@ impl<'a> Bytes<'a> {
         }
     }
 
-    /// Byte at an absolute offset (`None` outside the view).
     #[inline(always)]
     pub fn get(&self, abs: usize) -> Option<&'a u8> {
-        // Single bounds check: an offset before the view becomes huge via wrapping subtraction.
         self.data.get(abs.wrapping_sub(self.base))
     }
 
-    /// Absolute range, clipped at the end of the view (`None` if it starts before the view).
     #[inline(always)]
     pub fn range<R: RangeBounds<usize>>(&self, r: R) -> Option<&'a [u8]> {
         let start = match r.start_bound() {
@@ -56,7 +47,6 @@ impl<'a> Bytes<'a> {
         self.data.get(s..e.max(s))
     }
 
-    /// First absolute offset after the view.
     #[inline(always)]
     pub fn end(&self) -> usize {
         self.base + self.data.len()
@@ -70,13 +60,11 @@ impl<'a> Bytes<'a> {
         self.file_len
     }
 
-    /// The end of the view is also the end of the file.
     #[inline]
     pub fn reaches_eof(&self) -> bool {
         self.end() as u64 >= self.file_len
     }
 
-    /// Slice of the range (clipped `range`; empty if outside the view).
     pub fn slice(&self, r: Range<usize>) -> &'a [u8] {
         self.range(r).unwrap_or(&[])
     }
@@ -100,7 +88,6 @@ impl<'a, const N: usize> From<&'a [u8; N]> for Bytes<'a> {
     }
 }
 
-/// Borrowed byte window returned by a [`ByteSource`].
 pub enum Win<'a> {
     Borrowed(Bytes<'a>),
 }
@@ -113,8 +100,6 @@ impl Win<'_> {
     }
 }
 
-/// Byte source for navigation. `window(start, len)` returns at least the `[start, start + len)`
-/// range (clipped at end of file); on mmap, the whole file without copying.
 pub trait ByteSource {
     fn len(&self) -> u64;
     fn window(&self, start: u64, len: usize) -> Win<'_>;

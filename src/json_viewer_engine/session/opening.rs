@@ -49,12 +49,10 @@ impl From<CoreError> for OpenError {
 }
 
 impl JsonViewerEngine {
-    /// Compatibility entry point for existing frontend and headless callers.
     pub fn open(path: &Path, mode: Mode) -> Result<Self, String> {
         Self::open_checked(path, mode).map_err(|error| error.to_string())
     }
 
-    /// Open a document with errors classified for presentation by the frontend.
     pub fn open_checked(path: &Path, mode: Mode) -> Result<Self, OpenError> {
         let opened_at = Instant::now();
         if !std::fs::metadata(path)?.is_file() {

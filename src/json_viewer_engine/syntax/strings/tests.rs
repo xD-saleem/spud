@@ -2,7 +2,6 @@ use super::*;
 
 #[test]
 fn decodes_escapes_and_surrogates() {
-    // `\uXXXX` sequences are assembled programmatically to keep the source file pure ASCII.
     let bs = '\\';
     let src = format!("\"a{bs}\"b{bs}{bs}c{bs}n{bs}u00e9{bs}ud83e{bs}udd80\"");
     let expected = format!("a\"b{bs}c\n{}{}", '\u{e9}', '\u{1F980}');

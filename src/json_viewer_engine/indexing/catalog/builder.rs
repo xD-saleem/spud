@@ -1,6 +1,3 @@
-//! Stage 2: token state machine → skeleton. Sequential, but runs on tokens instead of bytes
-//! (typically 6–10× fewer items), and also records grammar errors with recovery.
-
 use super::skeleton::{
     BigContainer, Checkpoint, ContainerKind, ContainerUpdate, INLINE_MAX_SPAN, LONG_LINE, LineCkpt,
     LineMark, LongLine, OPEN_END, PrettyLines, Skeleton, SkeletonDelta,
@@ -30,13 +27,8 @@ pub(super) struct Frame {
     pub(super) child_count: u64,
     pub(super) first_child: Option<u64>,
     pub(super) last_ckpt: u64,
-    /// Checkpoints before promotion (ordinal > 0). Only allocates for containers with span > C.
-    /// With their pretty line counts (one vector: a frame is pushed per container).
     pub(super) ckpts: Vec<(Checkpoint, LineCkpt)>,
     pub(super) skel: Option<u32>,
-    /// Pretty lines of the children beyond one per child (added when a non-empty container child
-    /// closes), and the lines the one-line layout saves among them. Kept off the per-value path:
-    /// the children's lines are `child_count + extra`.
     pub(super) extra: u64,
     pub(super) saved: u64,
 }
@@ -63,23 +55,16 @@ impl Frame {
     }
 }
 
-/// Line table data for a chunk: `\n` count from the chunk start to every stride boundary, and
-/// where its lines longer than [`LONG_LINE`] are (the raw text view wraps them).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct LineCounts {
     pub at_boundaries: Vec<u64>,
     pub total: u64,
-    /// Chunk-relative offsets of the first and the last `\n`.
     pub first_lf: Option<u32>,
     pub last_lf: Option<u32>,
-    /// Lines between two `\n`s of the chunk longer than [`LONG_LINE`]: (relative start,
-    /// length without the `\n`, newlines in the chunk before it).
     pub long: Vec<(u32, u32, u64)>,
 }
 
 impl LineCounts {
-    /// `base`: absolute start of the chunk. Boundary: `k * stride`, where
-    /// `base < boundary <= base + len`.
     pub fn compute(chunk: &[u8], base: u64, stride: u64, out: &mut LineCounts) {
         out.at_boundaries.clear();
         out.total = 0;
@@ -94,7 +79,6 @@ impl LineCounts {
         let mut count = 0u64;
         let mut prev: Option<usize> = None;
         for p in memchr::memchr_iter(b'\n', chunk) {
-            // A boundary at or before this newline does not count it.
             while boundary <= base + p as u64 {
                 out.at_boundaries.push(count);
                 boundary += stride;
@@ -122,15 +106,11 @@ impl LineCounts {
     }
 }
 
-/// Pretty lines of a closing container and the lines its subtree saves in the one-line layout
-/// (see [`PrettyLines`]). A truncated container keeps a (synthetic) closing line and is never
-/// shown on one line.
 pub(super) fn pretty_of(f: &Frame, end: u64, truncated: bool) -> (u64, u64) {
     if f.child_count == 0 {
         return (1, f.saved);
     }
     let lines = f.child_count + f.extra + 2;
-    // Leaf: every child is one line (`extra == 0`), so none was shown on one line either.
     let inline = !truncated && f.extra == 0 && end.saturating_sub(f.start) <= INLINE_MAX_SPAN;
     (lines, if inline { f.saved + lines - 1 } else { f.saved })
 }
@@ -139,7 +119,6 @@ pub struct Builder {
     big_threshold: u64,
     checkpoint_gap: u64,
     max_errors: usize,
-    /// Basis of the error storage limit: the chunk-local builder stores max_errors per segment.
     pub(super) error_floor: usize,
     ndjson: bool,
     pub(super) skel: Skeleton,
@@ -147,10 +126,8 @@ pub struct Builder {
     pub(super) promoted: usize,
     pub(super) last_string_start: Option<u64>,
     newlines_before: u64,
-    /// Start and number of the line still open at the end of the bytes fed so far.
     line_start: u64,
     line_no: u64,
-    // publication watermarks for deltas
     pub_containers: usize,
     pub_ckpts: Vec<usize>,
     pub_errors: usize,
@@ -205,7 +182,6 @@ impl Builder {
         self.skel.file_len = len;
     }
 
-    /// Processes the tokens of a chunk that went through Pass B (must be called in order).
     #[cfg(test)]
     pub fn feed_chunk(&mut self, bytes: &[u8], base: u64, toks: &ChunkTokens, lines: &LineCounts) {
         let mut resets = toks.string_resets.iter().peekable();
@@ -242,8 +218,6 @@ impl Builder {
         }
     }
 
-    /// Records the line `[start, end)` (`end`: its newline or the end of the file) if it is
-    /// long.
     fn long_line(&mut self, start: u64, end: u64) {
         let len = end.saturating_sub(start);
         if len > LONG_LINE {
@@ -255,7 +229,6 @@ impl Builder {
         }
     }
 
-    /// A single token (absolute position, byte, NDJSON string-reset flag).
     pub(crate) fn token(&mut self, pos: u64, b: u8, string_reset: bool) {
         self.promote(pos);
         match tok_kind(b) {
@@ -315,8 +288,6 @@ impl Builder {
         }
     }
 
-    /// Promotes containers at the bottom of the stack that have reached T (parent always
-    /// before child).
     pub(super) fn promote(&mut self, pos: u64) {
         while let Some(f) = self.stack.get(self.promoted) {
             if pos + 1 - f.start < self.big_threshold {
@@ -472,7 +443,6 @@ impl Builder {
             self.pop(pos + 1, false);
             return;
         }
-        // Mismatched bracket: if a matching one is deeper, close up to it; otherwise drop it.
         let matching = self
             .stack
             .iter()
@@ -531,7 +501,6 @@ impl Builder {
         self.set_expect(Expect::Value);
     }
 
-    /// End of file: unclosed string / containers → error; containers close as truncated.
     pub fn finish(&mut self, exit: ScanState) {
         let len = self.skel.file_len;
         if exit.in_string {
@@ -539,8 +508,6 @@ impl Builder {
             self.error(at, ErrorKind::UnterminatedString);
         }
         if self.stack.len() > 1 {
-            // A container open until EOF has span len - start: if that is >= T, it goes into
-            // the skeleton.
             self.promote(len.saturating_sub(1));
             self.error(len, ErrorKind::UnexpectedEof);
             while self.stack.len() > 1 {
@@ -563,7 +530,6 @@ impl Builder {
         self.skel.complete = true;
     }
 
-    /// Changes since the last call.
     pub fn take_delta(&mut self) -> SkeletonDelta {
         let published = self.pub_containers;
         let new_containers = self

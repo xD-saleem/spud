@@ -1,7 +1,3 @@
-//! File source for display, plus format / content detection.
-//!
-//! Zero-copy `mmap` mode: navigation works on a view of the whole file.
-
 pub use super::detection::{Content, detect_format, sniff_content};
 use crate::json_viewer_engine::storage::bytes::{ByteSource, Bytes, Win};
 use crate::json_viewer_engine::syntax::diagnostics::CoreError;
@@ -26,7 +22,6 @@ pub struct Source {
 }
 
 impl Source {
-    /// Opens the file in `mmap` mode.
     pub fn open(path: &Path, _mode: Mode) -> Result<Self, CoreError> {
         let file = File::open(path)?;
         let len = file.metadata()?.len();
@@ -36,9 +31,6 @@ impl Source {
                 len: 0,
             });
         }
-        // SAFETY: the map is read-only. Known limitation: if ANOTHER process truncates the
-        // file, reading the cut-off pages causes SIGBUS on Unix (Windows forbids truncation
-        // while mapped). This is the crate's only such `unsafe`.
         let map = unsafe { Mmap::map(&file) }?;
         Ok(Self {
             inner: Inner::Mapped(map),
@@ -54,7 +46,6 @@ impl Source {
         self.len == 0
     }
 
-    /// Slice of the whole file.
     #[cfg(test)]
     pub fn mapped_bytes(&self) -> Option<&[u8]> {
         match &self.inner {
@@ -63,7 +54,6 @@ impl Source {
         }
     }
 
-    /// Borrowed bytes of `[a, b)`.
     pub fn read_range(&self, a: u64, b: u64) -> Cow<'_, [u8]> {
         let b = b.min(self.len);
         let (Ok(s), Ok(e)) = (usize::try_from(a), usize::try_from(b)) else {

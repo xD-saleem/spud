@@ -2,7 +2,6 @@ use super::*;
 use proptest::prelude::*;
 use std::collections::BTreeSet;
 
-/// Test tree: every node's child count is derived deterministically from its path.
 fn count(path: &[u64]) -> u64 {
     if path.len() >= 4 {
         return 0;
@@ -13,7 +12,6 @@ fn count(path: &[u64]) -> u64 {
     h % 5
 }
 
-/// Brute force: visible rows via DFS over the expanded set.
 fn visible(expanded: &BTreeSet<Vec<u64>>, root_n: u64) -> Vec<Vec<u64>> {
     fn go(p: &mut Vec<u64>, n: u64, exp: &BTreeSet<Vec<u64>>, out: &mut Vec<Vec<u64>>) {
         for o in 0..n {
@@ -46,7 +44,6 @@ fn expanded_paths_are_preorder_and_ancestor_closed() {
         vec![3, 0],
     ];
     assert_eq!(all, want);
-    // Limit: the prefix is ancestor-closed as well.
     assert_eq!(m.expanded_paths(3), want[..3].to_vec());
     assert!(m.expanded_paths(0).is_empty());
 }
@@ -71,8 +68,6 @@ fn reveal_expands_only_the_target_ancestors() {
         [500, 7] => 9,
         _ => 0,
     });
-    // Only [500] and [500,7] were expanded; the target [500,7,2] was not, nor any other
-    // branch.
     assert_eq!(m.expanded_count(), before + 2);
     assert!(m.is_expanded(&[500]) && m.is_expanded(&[500, 7]));
     assert!(!m.is_expanded(&[500, 7, 2]));
@@ -85,7 +80,6 @@ fn growing_root_and_deep_chain() {
     let mut m = RowModel::new(10);
     assert!(m.set_count(&[], 1_000_000));
     assert_eq!(m.row_count(), 1_000_000);
-    // 50,000-deep chain: iterative mutation, no stack overflow.
     let path: Vec<u64> = vec![0; 50_000];
     assert_eq!(m.reveal(&path, |_| 1), Some(49_999));
     assert_eq!(m.row_count(), 1_000_000 + 49_999);
@@ -111,15 +105,12 @@ fn splice_children_shifts_and_drops_expanded_kids() {
         m.expand(&[1, o], 3);
     }
     m.expand(&[1, 7, 0], 2);
-    // Under [1]: delete the 5th (removed 1) and insert two new ones in its place.
     assert!(m.splice_children(&[1], 5, 1, 2));
     assert!(m.is_expanded(&[1, 2]));
     assert!(!m.is_expanded(&[1, 5]));
     assert!(m.is_expanded(&[1, 8]) && m.is_expanded(&[1, 8, 0]));
     assert!(!m.is_expanded(&[1, 7]));
-    // rows: 4 root + 11 children + 3 + 3 + 2
     assert_eq!(m.row_count(), 4 + 11 + 3 + 3 + 2);
-    // Root-level insert and delete.
     assert!(m.splice_children(&[], 0, 0, 1));
     assert!(m.is_expanded(&[2, 8, 0]));
     assert!(m.splice_children(&[], 2, 1, 0));
@@ -134,7 +125,6 @@ proptest! {
         let mut m = RowModel::new(root_n);
         let mut expanded: BTreeSet<Vec<u64>> = BTreeSet::new();
         for (path, expand) in ops {
-            // apply only to a valid, visible node (as the UI does)
             let valid = path.iter().enumerate().all(|(d, &o)| o < if d == 0 { root_n } else { count(&path[..d]) })
                 && (1..path.len()).all(|d| expanded.contains(&path[..d]));
             if !valid { continue; }

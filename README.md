@@ -1,4 +1,4 @@
-# 🥔 Spud
+# 🥔 Spud-QT
 
 **A fast, lightweight JSON and JSONL/NDJSON viewer built to handle massive files. No small potatoes here.**
 
@@ -74,14 +74,14 @@ Install Rust 1.95 or newer and Qt 6.8 or newer, including the Qt Base and Declar
 
 ```bash
 sudo dnf install gcc-c++ qt6-qtbase-devel qt6-qtdeclarative-devel
-QMAKE=$(command -v qmake6) cargo build --release
+cargo build --release
 ```
 
 On Arch Linux:
 
 ```bash
 sudo pacman -S --needed base-devel qt6-base qt6-declarative
-QMAKE=$(command -v qmake6) cargo build --release
+cargo build --release
 ```
 
 Run the application:
@@ -91,7 +91,7 @@ cargo run --release
 cargo run --release -- path/to/file.json
 ```
 
-If your graphics driver cannot initialize a Qt Quick GPU backend (had issues on the x201), Spud can use software rendering:
+If your graphics driver cannot initialize a Qt Quick GPU backend, Spud can use software rendering:
 
 ```bash
 QT_QUICK_BACKEND=software cargo run --release
@@ -115,7 +115,8 @@ cargo test
 - `src/gui_handler/` — Qt-independent viewport and selection state, and the existing recent-file history.
 - `src/qobject.rs` — CXX-Qt list model and Qt-facing commands.
 - `qml/main.qml` — the Spud-GUI design implemented in QML.
-- `tests/fixtures/` — the uploaded parser test data.
+- `tests/testdata/` — the uploaded parser test data.
+
 
 ## 🖥️ Tested On
 

@@ -4,40 +4,29 @@ use crate::json_viewer_engine::storage::bytes::{ByteSource, Bytes};
 use crate::json_viewer_engine::syntax::strings::value_after_key;
 use crate::json_viewer_engine::syntax::value_window::{Kind, Tape};
 
-/// Lines of a big container still open during indexing: unknown, and everything after it is
-/// not indexed yet, so it is treated as reaching past any line asked for.
 const OPEN_LINES: u64 = u64::MAX / 4;
 
-/// Children fetched per step while walking or seeking.
 const BATCH: usize = 128;
 
-/// Bytes of one key or scalar shown on a line; the rest is summarized.
 pub const TOKEN_CAP: usize = 4096;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Layout {
-    /// Short leaf containers on one line.
     pub inline: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Part {
-    /// `"key": {` — first line of a multi-line container.
     Open,
-    /// `}` — last line of a multi-line container.
     Close,
-    /// A scalar, an empty container or a container shown on one line.
     Leaf,
 }
 
-/// One line of the text view.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Line {
-    /// Ordinal path of the node from the virtual root (the JSON value is `[0]`).
     pub path: Vec<u64>,
     pub part: Part,
     pub info: ChildInfo,
-    /// Last child of its parent, or a top-level value: no trailing comma.
     pub last: bool,
 }
 
@@ -47,7 +36,6 @@ impl Line {
     }
 }
 
-/// Syntax class of a span of a rendered line.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tok {
     Key,
@@ -56,11 +44,9 @@ pub enum Tok {
     Lit,
     Punct,
     Invalid,
-    /// A token cut at [`TOKEN_CAP`]: the text says how much is left.
     More,
 }
 
-/// A rendered line: indentation depth and the text in syntax-classed spans.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Rendered {
     pub depth: usize,
@@ -68,7 +54,6 @@ pub struct Rendered {
 }
 
 impl Rendered {
-    /// The line as plain text with a two-space indent.
     pub fn text(&self) -> String {
         let mut s = "  ".repeat(self.depth);
         for (_, t) in &self.spans {
@@ -84,8 +69,6 @@ struct Kid {
     lines: u64,
 }
 
-/// End (after the closing bracket) of a container starting at `start`, if its whole span is at
-/// most [`INLINE_MAX_SPAN`] bytes.
 fn short_span_end(b: Bytes<'_>, start: u64) -> Option<u64> {
     let s = usize::try_from(start).ok()?;
     let max = s + usize::try_from(INLINE_MAX_SPAN).ok()?;
@@ -128,8 +111,6 @@ fn value_start(b: Bytes<'_>, tape: &Tape, i: usize) -> Option<u64> {
     }
 }
 
-/// Where [`Doc::text_line_at`] found an offset: its path, and for each level the lines before
-/// it in its parent.
 #[derive(Clone, Debug, Default)]
 pub struct LineHint {
     path: Vec<ChildInfo>,
@@ -137,12 +118,10 @@ pub struct LineHint {
 }
 
 impl<S: ByteSource + ?Sized> Doc<'_, S> {
-    /// Formatted seeking requires a completed index. Raw view is progressive.
     pub fn text_supported(&self) -> bool {
         self.ix.complete
     }
 
-    /// Lines of a big container in the layout.
     fn big_lines(&self, idx: u32, layout: Layout) -> u64 {
         match self.ix.container(idx) {
             Some(c) if c.end != OPEN_END => {
@@ -154,7 +133,6 @@ impl<S: ByteSource + ?Sized> Doc<'_, S> {
         }
     }
 
-    /// Total lines of the document, `None` while it is still being indexed.
     pub fn text_line_count(&self, layout: Layout) -> Option<u64> {
         if !self.text_supported() || !self.ix.complete {
             return None;
@@ -162,7 +140,6 @@ impl<S: ByteSource + ?Sized> Doc<'_, S> {
         Some(self.big_lines(0, layout))
     }
 
-    /// Lines of the subtree at tape node `i` (counted bottom-up over the tape).
     fn tape_lines(&self, b: Bytes<'_>, tape: &Tape, i: usize, info: &ChildInfo, l: Layout) -> u64 {
         if let Some(idx) = info.big {
             return self.big_lines(idx, l);
@@ -172,7 +149,6 @@ impl<S: ByteSource + ?Sized> Doc<'_, S> {
             return 1;
         }
         let len = node.skip as usize;
-        // (full lines, saved lines) per subtree node; scalars stay (1, 0).
         let mut acc = vec![(1u64, 0u64); len];
         for j in (i..i + len).rev() {
             let Some(n) = tape.node(j) else { continue };
@@ -209,7 +185,6 @@ impl<S: ByteSource + ?Sized> Doc<'_, S> {
         })
     }
 
-    /// The child of `node` holding relative line `line`: (child, lines before it).
     fn kid_at_line(&self, node: NodeRef, line: u64, l: Layout) -> Option<(Kid, u64)> {
         let (mut ord, mut acc) = (0u64, 0u64);
         if let NodeRef::Big(idx) = node {
@@ -240,14 +215,11 @@ impl<S: ByteSource + ?Sized> Doc<'_, S> {
         }
     }
 
-    /// Lines of `node`'s children before ordinal `ord`.
     #[cfg(test)]
     fn lines_before(&self, node: NodeRef, ord: u64, l: Layout) -> Option<u64> {
         self.lines_before_from(node, ord, l, None)
     }
 
-    /// Count lines before `ord`, continuing from `start` = (an ordinal at or below `ord`, the
-    /// lines before it) when that is past the checkpoint before `ord`.
     fn lines_before_from(
         &self,
         node: NodeRef,
@@ -287,9 +259,6 @@ impl<S: ByteSource + ?Sized> Doc<'_, S> {
         Some(acc)
     }
 
-    /// First line of the node at `path` (its `Open` or `Leaf` line); with `close`, the line of
-    /// its `Close` (or its only line). A node inside a container shown on one line is on that
-    /// line.
     #[cfg(test)]
     pub fn text_line_of(&self, path: &[u64], close: bool, l: Layout) -> Option<u64> {
         if !self.text_supported() || path.is_empty() {
@@ -307,16 +276,14 @@ impl<S: ByteSource + ?Sized> Doc<'_, S> {
                 return Some(line);
             }
             if kid.lines == 1 {
-                return Some(line); // a one-line container: its members are on its line
+                return Some(line);
             }
             node = kid.info.node_ref()?;
-            line += 1; // the container's opening line
+            line += 1;
         }
         Some(line)
     }
 
-    /// The first line of the value at byte `offset`, continuing from `hint`, the result
-    /// for an offset at or below this one: sorted search hits avoid rescanning the same range.
     pub fn text_line_at(
         &self,
         offset: u64,
@@ -335,7 +302,6 @@ impl<S: ByteSource + ?Sized> Doc<'_, S> {
         let mut line = 0u64;
         for (d, info) in path.iter().enumerate() {
             let ord = info.ordinal;
-            // The hint's count at this depth, while the path so far is the hint's own.
             let start = hint.and_then(|h| {
                 let same = h.path.len() > d
                     && h.path
@@ -351,15 +317,14 @@ impl<S: ByteSource + ?Sized> Doc<'_, S> {
             line += b;
             let kid = self.kids(node, ord, 1, l).into_iter().next()?;
             if d + 1 == path.len() || kid.lines == 1 {
-                break; // the value's line, or a one-line container its members are on
+                break;
             }
             node = kid.info.node_ref()?;
-            line += 1; // the container's opening line
+            line += 1;
         }
         Some((line, LineHint { path, before }))
     }
 
-    /// Lines from `first` on, in order (take as many as needed).
     pub fn text_lines(&self, first: u64, l: Layout) -> TextLines<'_, '_, S> {
         let mut it = TextLines {
             doc: self,
@@ -382,7 +347,7 @@ impl<S: ByteSource + ?Sized> Doc<'_, S> {
         let mut rem = first;
         while let Some(top) = it.frames.last_mut() {
             let Some((kid, before)) = self.kid_at_line(top.node, rem, l) else {
-                top.next = top.count; // past the end
+                top.next = top.count;
                 break;
             };
             let r = rem - before;
@@ -393,7 +358,6 @@ impl<S: ByteSource + ?Sized> Doc<'_, S> {
                 break;
             }
             top.next = ord + 1;
-            // Top-level values (the JSON value, NDJSON records) take no comma.
             let last = ord + 1 == top.count || it.frames.len() == 1;
             let Some(node) = node_ref else { break };
             let count = kid.info.n;
@@ -416,7 +380,6 @@ impl<S: ByteSource + ?Sized> Doc<'_, S> {
         it
     }
 
-    /// Text of a line, keys and scalars cut at `cap` bytes.
     pub fn render_line(&self, line: &Line, cap: usize) -> Rendered {
         let mut out = Rendered {
             depth: line.depth(),
@@ -501,7 +464,6 @@ impl<S: ByteSource + ?Sized> Doc<'_, S> {
         }
     }
 
-    /// A short leaf container on one line: its tokens with `, ` and `: ` between them.
     fn push_inline(&self, spans: &mut Vec<(Tok, String)>, start: u64) {
         let span = usize::try_from(INLINE_MAX_SPAN).unwrap_or(0);
         let w = self.src.window(start, span);
@@ -513,7 +475,6 @@ impl<S: ByteSource + ?Sized> Doc<'_, S> {
             return;
         };
         let bytes = b.range(s..e).unwrap_or(&[]);
-        // Tokens: (class, text); a string followed by ':' is a key.
         let mut toks: Vec<(Tok, String)> = Vec::new();
         let mut i = 0;
         while let Some(&c) = bytes.get(i) {
@@ -578,21 +539,17 @@ impl<S: ByteSource + ?Sized> Doc<'_, S> {
 struct Frame {
     node: NodeRef,
     count: u64,
-    /// The container this frame walks (its `Open` / `Close` lines); `None` for the root.
     info: Option<ChildInfo>,
     last: bool,
-    /// Next child ordinal to emit.
     next: u64,
     buf: Vec<Kid>,
     buf_from: u64,
 }
 
-/// Iterator over text-view lines (see [`Doc::text_lines`]).
 pub struct TextLines<'d, 'a, S: ByteSource + ?Sized> {
     doc: &'d Doc<'a, S>,
     layout: Layout,
     frames: Vec<Frame>,
-    /// Ordinals of the containers entered (one per frame after the root).
     path: Vec<u64>,
 }
 

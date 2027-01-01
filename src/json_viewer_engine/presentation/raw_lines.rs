@@ -1,14 +1,8 @@
-//! Virtual source-text view. Uses the parser's sparse line index, not a second
-//! scan or a Vec of all lines. Long-line row mapping follows jsonviewer's
-//! nav/raw.rs, adapted to immutable Source (see THIRD_PARTY.md).
-
 use crate::json_viewer_engine::{
     indexing::catalog::{LONG_LINE, LongLine, Skeleton},
     storage::file::Source,
 };
 
-/// Long minified lines wrap by byte position. Short lines can be panned
-/// horizontally. UTF-8 boundaries are adjusted without losing characters.
 pub const WRAP_BYTES: u64 = 64;
 const SCAN: usize = 1 << 20;
 
@@ -112,8 +106,6 @@ fn wrap_rows(len: u64) -> u64 {
     len.div_ceil(WRAP_BYTES).max(1)
 }
 
-/// One prefix entry per indexed long line, never per display row. The last
-/// unfinished line is represented by the known prefix only.
 #[derive(Default)]
 pub struct TextLayout {
     longs: Vec<(LongLine, u64)>,
@@ -130,8 +122,6 @@ impl TextLayout {
         result
     }
 
-    /// Index deltas append finalized long lines. Do not rebuild the prefix
-    /// table on each delta; replace only the provisional last line.
     pub fn update(&mut self, src: &Source, skel: &Skeleton) {
         let known = skel.indexed_until.min(src.len());
         if known == 0 {
@@ -154,8 +144,6 @@ impl TextLayout {
         self.published_longs = skel.long_lines.len();
         self.known = known;
         self.lines = last_line + 1;
-        // A minified document is often one line. Show its indexed prefix
-        // immediately, even before the indexer publishes the closed line.
         if known - last_start > LONG_LINE
             && self.longs.last().is_none_or(|(x, _)| x.start != last_start)
         {
@@ -281,7 +269,6 @@ impl TextLayout {
         result
     }
 
-    /// Display row and byte column for a source offset (including search hits).
     pub fn locate(&self, src: &Source, skel: &Skeleton, offset: u64) -> Option<(u64, u64)> {
         if self.lines == 0 || offset > self.known {
             return None;

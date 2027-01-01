@@ -1,5 +1,3 @@
-//! Read-only JSON engine with sparse indexing and bounded viewport rendering.
-
 pub mod indexing;
 pub mod navigation;
 pub mod presentation;

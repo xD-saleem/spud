@@ -1,5 +1,3 @@
-//! Query escaping and matching patterns for background search.
-
 use crate::json_viewer_engine::CoreError;
 use aho_corasick::{AhoCorasick, AhoCorasickBuilder, MatchKind};
 
@@ -29,9 +27,7 @@ fn json_escape(s: &str, ascii: bool, upper_hex: bool) -> String {
     out
 }
 
-/// The search patterns: raw, JSON-escaped, ASCII-escaped (deduplicated).
 pub fn patterns_for(text: &str) -> Vec<Vec<u8>> {
-    // The hex digits of an ASCII escape may be lower- or uppercase.
     let mut v: Vec<Vec<u8>> = vec![
         text.as_bytes().to_vec(),
         json_escape(text, false, false).into_bytes(),
@@ -47,7 +43,6 @@ pub fn patterns_for(text: &str) -> Vec<Vec<u8>> {
 pub(super) fn build(pats: &[Vec<u8>], case_insensitive: bool) -> Result<AhoCorasick, CoreError> {
     AhoCorasickBuilder::new()
         .ascii_case_insensitive(case_insensitive)
-        // Overlapping matches: makes the result independent of block and sub-slice boundaries.
         .match_kind(MatchKind::Standard)
         .build(pats)
         .map_err(|e| CoreError::Internal(e.to_string()))

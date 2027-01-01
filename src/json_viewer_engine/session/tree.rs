@@ -18,9 +18,7 @@ const PREVIEW_BYTES: usize = 512;
 pub struct VisibleRow {
     pub path: Vec<u64>,
     pub depth: usize,
-    /// Human-readable label retained for headless callers.
     pub label: String,
-    /// Byte offsets in label for the key and value. They are UTF-8 boundaries.
     pub key_end: usize,
     pub value_start: usize,
     pub value_kind: Tok,
@@ -48,7 +46,6 @@ impl JsonViewerEngine {
     pub(super) fn refresh_rows(&mut self) {
         let count = self.skeleton.root().map_or(0, |c| c.child_count);
         self.rows.set_count(&[], count);
-        // A partial small container can become a big indexed container later.
         let updates: Vec<_> = self
             .expanded
             .iter()
@@ -77,8 +74,6 @@ impl JsonViewerEngine {
                 self.growing.remove(&path);
             }
         }
-        // Original Spud hides the outer object/array and displays its children.
-        // NDJSON retains one visible root row per record.
         if !self.root_decided && self.config.format == Format::Json && count > 0 {
             let first = self.nav().child(NodeRef::Big(0), 0);
             if let Some(info) = first {
@@ -160,10 +155,7 @@ impl JsonViewerEngine {
             .resolve(row.checked_add(u64::from(self.hidden_root))?)
     }
 
-    /// Fetch only the visible row range, batching consecutive siblings.
-    /// Stores no metadata for collapsed or previously scrolled-past nodes.
     pub fn visible(&mut self, top: u64, count: usize) -> Vec<VisibleRow> {
-        // Bound accidental caller requests too.
         let count = count.min(MAX_VISIBLE_ROWS);
         if let Some((old_top, old_count, rows)) = &self.cache
             && *old_top == top

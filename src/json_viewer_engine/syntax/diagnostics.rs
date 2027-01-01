@@ -1,7 +1,5 @@
 use std::fmt;
 
-/// Engine-level errors. Parse errors do NOT belong here: they are data ([`ParseError`]),
-/// not exceptions.
 #[derive(Debug, thiserror::Error)]
 pub enum CoreError {
     #[error("I/O error: {0}")]
@@ -14,8 +12,6 @@ pub enum CoreError {
     Internal(String),
 }
 
-/// Location and kind of a syntax error. Line/column is computed lazily from the skeleton's
-/// line table.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ParseError {
     pub offset: u64,

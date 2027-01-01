@@ -1,4 +1,4 @@
-mod fixtures;
+mod testdata;
 
 use super::*;
 use crate::json_viewer_engine::{navigation::tree::lines::Tok, storage::file::Mode};
@@ -16,7 +16,7 @@ fn finish(d: &mut JsonViewerEngine) {
 
 #[test]
 fn original_spud_root_and_expansion() {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/nested.json");
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/testdata/nested.json");
     let mut d = JsonViewerEngine::open(&path, Mode::Mmap).unwrap();
     finish(&mut d);
     let rows = d.visible(0, 10);
@@ -31,7 +31,7 @@ fn original_spud_root_and_expansion() {
 
 #[test]
 fn jsonl_virtual_root() {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/users.jsonl");
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/testdata/users.jsonl");
     let mut d = JsonViewerEngine::open(&path, Mode::Mmap).unwrap();
     finish(&mut d);
     assert_eq!(d.row_count(), 3);
@@ -42,7 +42,7 @@ fn jsonl_virtual_root() {
 
 #[test]
 fn tree_labels_keep_semantic_types_and_utf8_boundaries() {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/colouredTree.json");
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/testdata/colouredTree.json");
     let mut d = JsonViewerEngine::open(&path, Mode::Mmap).unwrap();
     finish(&mut d);
     let rows = d.visible(0, 20);
@@ -73,7 +73,7 @@ fn tree_labels_keep_semantic_types_and_utf8_boundaries() {
 
 #[test]
 fn formatted_view_syntax_and_offset_navigation() {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/nested.json");
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/testdata/nested.json");
     let mut d = JsonViewerEngine::open(&path, Mode::Mmap).unwrap();
     finish(&mut d);
     let source = std::fs::read(&path).unwrap();
@@ -109,7 +109,7 @@ fn formatted_view_syntax_and_offset_navigation() {
 
 #[test]
 fn raw_text_lines_and_mode_switch() {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/nested.json");
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/testdata/nested.json");
     let mut d = JsonViewerEngine::open(&path, Mode::Mmap).unwrap();
     d.enable_text();
     finish(&mut d);
@@ -172,7 +172,7 @@ fn raw_text_long_lines_utf8_and_search() {
 
 #[test]
 fn raw_jsonl_and_horizontal_panning() {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/users.jsonl");
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/testdata/users.jsonl");
     let mut d = JsonViewerEngine::open(&path, Mode::Mmap).unwrap();
     finish(&mut d);
     let first = d.text_visible(0, 1, 0, 5);
@@ -215,7 +215,6 @@ fn virtual_rows_large_array() {
 
 #[test]
 fn nonexistent_file_returns_a_typed_error() {
-    // A fresh directory guarantees that the requested file does not exist.
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()

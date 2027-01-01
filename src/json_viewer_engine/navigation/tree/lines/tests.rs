@@ -1,6 +1,5 @@
 use super::*;
-use crate::json_viewer_engine::indexing::catalog::index_slice;
-use crate::json_viewer_engine::indexing::catalog::tests::{json_value, small_cfg};
+use crate::json_viewer_engine::indexing::catalog::tests::{index_slice, json_value, small_cfg};
 use crate::json_viewer_engine::storage::options::Format;
 use proptest::prelude::*;
 use serde_json::Value;
@@ -17,7 +16,6 @@ fn text(doc: &Doc<'_>, lines: &[Line]) -> String {
         .join("\n")
 }
 
-/// The JSON text without whitespace outside strings.
 fn squeeze(s: &str) -> String {
     let (mut out, mut in_str, mut esc) = (String::new(), false, false);
     for c in s.chars() {
@@ -37,8 +35,6 @@ fn squeeze(s: &str) -> String {
     out
 }
 
-/// Seeking to every line gives the same line as the full walk, and every line's path maps
-/// back to the line.
 fn check_seek(doc: &Doc<'_>, lines: &[Line], l: Layout) {
     assert_eq!(doc.text_line_count(l), Some(lines.len() as u64));
     for (i, line) in lines.iter().enumerate() {
@@ -56,8 +52,6 @@ fn check_seek(doc: &Doc<'_>, lines: &[Line], l: Layout) {
     assert_eq!(doc.text_lines(lines.len() as u64, l).next(), None);
 }
 
-/// `text_line_at` over every offset in order, each continuing from the previous one (and,
-/// every third offset, from one further back), gives what `locate` + `text_line_of` give.
 fn check_line_at(doc: &Doc<'_>, len: u64, l: Layout) {
     let plain = |o: u64| {
         let p: Vec<u64> = doc.locate(o).iter().map(|c| c.ordinal).collect();
@@ -143,8 +137,6 @@ fn simple_document() {
     );
 }
 
-/// A node inside a one-line container (`{"e": "x"}`, `[1, 2, 3]`) is on the container's line,
-/// not on the lines after it.
 #[test]
 fn members_of_one_line_containers() {
     let doc = br#"{"a": [1, 2, 3], "d": [{"e": "x"}, {"e": "y"}], "z": 0}"#;
@@ -152,7 +144,6 @@ fn members_of_one_line_containers() {
     let skel = index_slice(doc, &cfg).unwrap();
     let d = Doc::new(&doc[..], &skel, &cfg);
     let short = Layout { inline: true };
-    // {, "a": [1, 2, 3], "d": [, {"e": "x"}, {"e": "y"}, ], "z": 0, }
     assert_eq!(d.text_line_of(&[0, 0, 2], false, short), Some(1));
     assert_eq!(d.text_line_of(&[0, 1, 0, 0], false, short), Some(3));
     assert_eq!(d.text_line_of(&[0, 1, 1, 0], true, short), Some(4));
@@ -197,7 +188,6 @@ proptest! {
             pretty.push(serde_json::to_string_pretty(v).unwrap());
             compact.push_str(&serde_json::to_string(v).unwrap());
         }
-        // NDJSON records have no commas between them.
         check_doc(&bytes, Format::Ndjson, chunk, &pretty.join("\n"), &compact);
     }
 }

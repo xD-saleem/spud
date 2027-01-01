@@ -64,7 +64,6 @@ fn run(
     )
 }
 
-/// Hits with the production block geometry.
 fn find(data: &str, text: &str, scope: Scope) -> Vec<u64> {
     run_q(
         data.as_bytes(),
@@ -107,13 +106,9 @@ fn finds_across_block_and_sub_boundaries() {
 #[test]
 fn escaped_variants_and_case() {
     let data = "{\"név\":\"Árvíz \\\"q\\\" \\u00e1rv\\u00edz\"}".as_bytes();
-    // raw UTF-8 key
     assert_eq!(run(data, "név", false, 7, 3, 10).0.len(), 1);
-    // the needle contains a quote → it appears as \" in the file
     assert_eq!(run(data, "\"q\"", false, 7, 3, 10).0.len(), 1);
-    // accented needle → also found in á form
     assert_eq!(run(data, "árvíz", false, 7, 3, 10).0.len(), 1);
-    // ASCII case-insensitive
     assert_eq!(run(b"Email EMAIL email", "email", true, 4, 2, 10).1, 3);
 }
 
@@ -141,10 +136,8 @@ fn key_and_value_of_the_same_word() {
     assert_eq!(find(d, "email", Scope::All), vec![key, v1, v2]);
     assert_eq!(find(d, "email", Scope::Keys), vec![key]);
     assert_eq!(find(d, "email", Scope::Values), vec![v1, v2]);
-    // Structure never matches a scoped search.
     assert_eq!(find(d, "\"email\":", Scope::Keys), Vec::<u64>::new());
     assert_eq!(find(d, "\"email\":", Scope::All), vec![key - 1]);
-    // Numbers and literals are values.
     assert_eq!(find(d, "5", Scope::Values), vec![at(d, "5", 0)]);
     assert_eq!(
         find(d, "n", Scope::Keys),
@@ -207,7 +200,6 @@ fn strings_longer_than_a_block() {
     let key_end = d.find("\":").unwrap() as u64;
     assert!(keys.0.iter().all(|&h| h < key_end));
     assert!(values.0.iter().all(|&h| h > key_end));
-    // Pair: an array is not a scalar member value.
     let p = run_q(
         d.as_bytes(),
         &query("k", false, pair("ba")),
@@ -226,7 +218,6 @@ fn strings_longer_than_a_block() {
         100,
         usize::MAX,
     );
-    // The values cross many blocks; one hit per member, at its first occurrence.
     let second = d2.rfind(": \"").unwrap() as u64 + 3;
     assert_eq!(p, (vec![8, second], 2));
 }
@@ -241,7 +232,6 @@ fn pair_in_nested_objects_arrays_and_ndjson() {
         "nested object + object in an array; not the array value"
     );
     assert_eq!(q("ok"), vec![at(d, "ok", 0)]);
-    // Empty value: every member with exactly this key (the hit is the key).
     assert_eq!(
         q(""),
         vec![
@@ -252,7 +242,6 @@ fn pair_in_nested_objects_arrays_and_ndjson() {
         ]
     );
     assert_eq!(find(d, "stat", pair("")), Vec::<u64>::new());
-    // Case-insensitive on both halves.
     let ci = run_q(
         d.as_bytes(),
         &query("STATUS", true, pair("ERROR")),
@@ -282,18 +271,14 @@ fn pair_with_escapes() {
     );
     assert_eq!(find(d, "q\"k", pair("\"hi\"")), vec![at(d, "\\\"hi", 0)]);
     assert_eq!(find(d, "név", pair("érték")), vec![at(d, &u("00e9rt"), 0)]);
-    // Values scope finds the accented word in its escaped form, keys scope does not.
     assert_eq!(find(d, "név", Scope::Values), vec![at(d, "név", 1)]);
     assert_eq!(find(d, "név", Scope::Keys), vec![at(d, "név", 0)]);
-    // An escaped quote inside a value does not close the string.
     assert_eq!(
         find(d, "hi", Scope::Values),
         vec![at(d, "hi", 0)],
         "the hit is inside the value string"
     );
 }
-
-// ---- Oracle: a straightforward recursive JSON tokenizer -------------------------------------
 
 #[derive(Debug)]
 enum Tok {
@@ -417,7 +402,6 @@ fn eq(ci: bool, a: &[u8], b: &[u8]) -> bool {
     }
 }
 
-/// The expected hits of a scoped query, from the tokenizer.
 pub(crate) fn expected(data: &[u8], q: &SearchQuery) -> Vec<u64> {
     let pats = patterns_for(q.hit_text());
     if pats.is_empty() {
@@ -488,7 +472,6 @@ pub(crate) fn expected(data: &[u8], q: &SearchQuery) -> Vec<u64> {
                 })
                 .collect()
         }
-        // Values, and a pair without a key.
         _ => occ
             .iter()
             .filter(|&&(s, e)| toks.iter().any(|t| is_value(t) && within(s, e, t)))
@@ -537,7 +520,6 @@ fn small_value() -> impl Strategy<Value = serde_json::Value> {
     })
 }
 
-/// `\uXXXX` for every non-ASCII character (they only occur inside strings).
 fn ascii_escape(s: &str) -> String {
     let mut out = String::new();
     for c in s.chars() {
@@ -565,8 +547,6 @@ fn scope_strategy() -> impl Strategy<Value = Scope> {
 const BACKSLASH: u8 = 0x5c;
 const NEWLINE: u8 = 0x0a;
 
-/// Byte-by-byte reference of [`Strings`]: the in-string state before each byte (and at the end),
-/// and the delimiters.
 fn strings_reference(data: &[u8], inside0: bool, escaped0: bool) -> (Vec<bool>, Vec<bool>) {
     let (mut inside, mut esc) = (inside0, escaped0);
     let (mut before, mut delim) = (Vec::new(), Vec::new());

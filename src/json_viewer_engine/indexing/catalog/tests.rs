@@ -35,7 +35,6 @@ pub fn json_value() -> impl Strategy<Value = Value> {
     })
 }
 
-/// Independent reference: (start, end) of every container, from the reference tokens.
 fn container_spans(bytes: &[u8]) -> Vec<(u64, u64)> {
     let toks = tokenize_reference(
         bytes,
@@ -88,7 +87,6 @@ fn check_invariants(bytes: &[u8], skel: &Skeleton, cfg: &IndexConfig) {
             assert_eq!(c.child_count, n as u64, "child count at offset {}", c.start);
         }
     }
-    // Every container with span >= T is in the skeleton.
     let expected: Vec<u64> = container_spans(bytes)
         .into_iter()
         .filter(|(s, e)| e - s >= cfg.big_threshold)
@@ -96,7 +94,6 @@ fn check_invariants(bytes: &[u8], skel: &Skeleton, cfg: &IndexConfig) {
         .collect();
     let got: Vec<u64> = skel.containers.iter().skip(1).map(|c| c.start).collect();
     assert_eq!(got, expected);
-    // Line table.
     let mut prefix = vec![0u64; bytes.len() + 1];
     for (i, &b) in bytes.iter().enumerate() {
         prefix[i + 1] = prefix[i] + u64::from(b == b'\n');
@@ -191,7 +188,6 @@ fn deep_nesting_is_iterative() {
     cfg.checkpoint_gap = 512;
     let skel = index_slice(&doc, &cfg).unwrap();
     assert_eq!(skel.error_count, 0);
-    // span >= 1024 ↔ the outer (depth - 511) levels.
     assert_eq!(skel.containers.len() - 1, depth - 511);
     assert_eq!(skel.containers.last().unwrap().depth as usize, depth - 511);
 }
@@ -202,7 +198,6 @@ fn ndjson_lines_and_broken_line_recovery() {
     let cfg = small_cfg(Format::Ndjson, 6);
     let skel = index_slice(doc, &cfg).unwrap();
     assert_eq!(skel, index_reference(doc, &cfg));
-    // Root children: {a}, [1,2,3], {broken…}, "str", {open…}, 42 → 6 row values.
     assert_eq!(skel.containers[0].child_count, 6);
     let kinds: Vec<ErrorKind> = skel.errors.iter().map(|e| e.kind).collect();
     assert!(kinds.contains(&ErrorKind::UnterminatedLine));
@@ -241,7 +236,6 @@ fn parallel_stream_equals_sequential_on_large_input() {
 
 #[test]
 fn big_at_never_returns_virtual_root() {
-    // The top-level object starts at byte 0, just like the virtual root.
     let mut doc = String::from("{\"a\":[");
     for i in 0..100 {
         if i > 0 {
@@ -254,7 +248,6 @@ fn big_at_never_returns_virtual_root() {
     let skel = index_slice(doc.as_bytes(), &cfg).unwrap();
     assert_eq!(skel.containers[1].start, 0);
     assert_eq!(skel.big_at(0), Some(1));
-    // Small top-level value at 0: no real big container there.
     let small = index_slice(b"{\"x\":1}", &cfg).unwrap();
     assert_eq!(small.big_at(0), None);
 }
@@ -309,10 +302,6 @@ proptest! {
     }
 }
 
-// ---------------------------------------------------------------------------------------------
-// Phase 4: parallel Stage 2 — skeleton bit-identical to the sequential reference.
-// ---------------------------------------------------------------------------------------------
-
 fn assert_stage2_equal(bytes: &[u8], cfg: &IndexConfig) {
     let reference = index_reference(bytes, cfg);
     let staged = index_slice_staged(bytes, cfg).unwrap();
@@ -340,7 +329,6 @@ fn chunk_size_strategy() -> impl Strategy<Value = usize> {
 
 #[test]
 fn stage2_mismatched_close_across_chunks_falls_back_exactly() {
-    // The `]` finds no local partner (the opening `[` is in a previous chunk) → raw replay.
     let docs: [&[u8]; 5] = [
         b"[{\"a\":[1,{\"b\":2]}],{\"c\":3}]",
         b"[[[{\"x\":1]]]}",
@@ -382,22 +370,18 @@ fn stage2_deep_nesting_tiny_chunks() {
         cfg.checkpoint_gap = 128;
         assert_stage2_equal(doc.as_bytes(), &cfg);
     }
-    // truncated deep file
     let cut = &doc.as_bytes()[..doc.len() - depth / 2];
     assert_stage2_equal(cut, &small_cfg(Format::Json, 5));
 }
 
 #[test]
 fn stage2_default_thresholds_on_multi_megabyte_doc() {
-    // Default T = 256 KiB, C = 64 KiB; with nested containers above 256 KiB and long strings
-    // in between, so T boundaries span chunks.
     let mut s = String::from("{\"meta\":{\"v\":1},\"users\":[");
     for i in 0..12_000 {
         if i > 0 {
             s.push(',');
         }
         if i % 3000 == 1500 {
-            // ~300 KiB nested array
             s.push_str("{\"big\":[");
             for j in 0..30_000 {
                 if j > 0 {
@@ -453,7 +437,6 @@ fn stage2_replays_only_a_small_fraction_on_valid_records() {
     );
     let st = local_stage2(bytes, 0, &toks, &cfg);
     let replayed = st.replayed_tokens(toks.positions.len());
-    // 1 comma per element + the closing `]` out of ~17 tokens
     assert!(
         replayed * 10 < toks.positions.len(),
         "{replayed} / {}",
@@ -461,7 +444,6 @@ fn stage2_replays_only_a_small_fraction_on_valid_records() {
     );
 }
 
-/// 160 cases by default; for deeper checking: `PROPTEST_CASES=5000 cargo test --release stage2`.
 fn stage2_cases() -> u32 {
     std::env::var("PROPTEST_CASES")
         .ok()
@@ -501,7 +483,6 @@ proptest! {
     #[test]
     fn stage2_corrupted_valid_json(v in json_value(), cut in any::<prop::sample::Index>(),
                                    flip in any::<prop::sample::Index>(), chunk in 1usize..48) {
-        // Valid JSON corrupted in one place + truncated: malformed but "realistic" input.
         let mut bytes = serde_json::to_vec(&v).unwrap();
         if !bytes.is_empty() {
             let i = flip.index(bytes.len());
@@ -513,7 +494,6 @@ proptest! {
     }
 }
 
-/// Lines longer than `LONG_LINE`, by a direct scan.
 fn naive_long_lines(bytes: &[u8]) -> Vec<LongLine> {
     let mut out = Vec::new();
     let (mut start, mut line) = (0usize, 0u64);
@@ -551,7 +531,6 @@ fn long_lines_are_listed_whatever_the_chunking() {
         s
     };
     let l = LONG_LINE as usize;
-    // At the start, in the middle (between short lines), exactly at the limit, at the end.
     let cases = [
         format!("{}\n[1]\n", long(l + 10)),
         format!("[1]\n{}\n{}\n[2]", long(3 * l), long(l + 1)),
@@ -581,4 +560,95 @@ fn long_lines_are_listed_whatever_the_chunking() {
             "case {i}, reference"
         );
     }
+}
+
+#[cfg(test)]
+pub fn index_reference(bytes: &[u8], cfg: &IndexConfig) -> Skeleton {
+    let ndjson = cfg.format == Format::Ndjson;
+    let masked = mask_bom(0, bytes, has_bom(bytes));
+    let toks = scan::reference::tokenize_reference(&masked, ScanState::default(), ndjson);
+    let mut b = Builder::new(cfg, bytes.len() as u64);
+    let mut resets = toks.string_resets.iter().peekable();
+    for &p in &toks.positions {
+        let reset = resets.next_if_eq(&&p).is_some();
+        let byte = usize::try_from(p)
+            .ok()
+            .and_then(|i| bytes.get(i))
+            .copied()
+            .unwrap_or(b' ');
+        b.token(p, byte, reset);
+    }
+    let mut lines = LineCounts::default();
+    LineCounts::compute(bytes, 0, cfg.line_stride, &mut lines);
+    b.add_lines(0, &lines);
+    b.finish(toks.exit);
+    b.into_skeleton()
+}
+
+#[cfg(test)]
+pub fn index_slice(bytes: &[u8], cfg: &IndexConfig) -> Result<Skeleton, CoreError> {
+    cfg.validate()?;
+    let file_bom = has_bom(bytes);
+    let ndjson = cfg.format == Format::Ndjson;
+    let mut b = Builder::new(cfg, bytes.len() as u64);
+    let mut state = ScanState::default();
+    let mut toks = ChunkTokens::default();
+    let mut lines = LineCounts::default();
+    for (s, e) in chunk_bounds(bytes.len(), cfg) {
+        let chunk = bytes.get(s..e).unwrap_or(&[]);
+        let chunk = &*mask_bom(s, chunk, file_bom);
+        toks.clear();
+        state = scan::tokenize(chunk, state, ndjson, &mut toks);
+        LineCounts::compute(chunk, s as u64, cfg.line_stride, &mut lines);
+        b.feed_chunk(chunk, s as u64, &toks, &lines);
+    }
+    b.finish(state);
+    Ok(b.into_skeleton())
+}
+
+fn mask_bom(start: usize, chunk: &[u8], file_bom: bool) -> std::borrow::Cow<'_, [u8]> {
+    if !file_bom || start >= BOM.len() {
+        return std::borrow::Cow::Borrowed(chunk);
+    }
+    let mut v = chunk.to_vec();
+    for b in v.iter_mut().take(BOM.len() - start) {
+        *b = b' ';
+    }
+    std::borrow::Cow::Owned(v)
+}
+
+#[cfg(test)]
+pub fn index_slice_staged(bytes: &[u8], cfg: &IndexConfig) -> Result<Skeleton, CoreError> {
+    cfg.validate()?;
+    let file_bom = has_bom(bytes);
+    let ndjson = cfg.format == Format::Ndjson;
+    let mut b = Builder::new(cfg, bytes.len() as u64);
+    let mut state = ScanState::default();
+    let mut toks = ChunkTokens::default();
+    let mut lines = LineCounts::default();
+    for (s, e) in chunk_bounds(bytes.len(), cfg) {
+        let chunk = bytes.get(s..e).unwrap_or(&[]);
+        let chunk = &*mask_bom(s, chunk, file_bom);
+        toks.clear();
+        state = scan::tokenize(chunk, state, ndjson, &mut toks);
+        LineCounts::compute(chunk, s as u64, cfg.line_stride, &mut lines);
+        let st = local_stage2(chunk, s as u64, &toks, cfg);
+        b.apply_stage2(chunk, s as u64, &toks, &st, &lines);
+    }
+    b.finish(state);
+    Ok(b.into_skeleton())
+}
+
+#[cfg(test)]
+fn chunk_bounds(len: usize, cfg: &IndexConfig) -> Vec<(usize, usize)> {
+    let mut out = Vec::new();
+    let mut start = 0usize;
+    let mut size = cfg.first_chunk_size;
+    while start < len {
+        let end = start.saturating_add(size).min(len);
+        out.push((start, end));
+        start = end;
+        size = cfg.chunk_size;
+    }
+    out
 }
