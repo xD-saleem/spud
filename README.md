@@ -1,4 +1,4 @@
-# 🥔 Spud-QT
+# 🥔 Spud
 
 **A fast, lightweight JSON and JSONL/NDJSON viewer built to handle massive files. No small potatoes here.**
 
