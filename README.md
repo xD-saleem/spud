@@ -14,13 +14,11 @@ Whether you're inspecting a tiny configuration file or digging through gigabytes
 
 Performance is at the heart of Spud. We don't believe opening a JSON file should feel like waiting for potatoes to grow.
 
-Large JSON files shouldn't bring your machine to a crawl. Spud is designed with efficiency in mind, using memory-mapped files and on-demand node discovery to explore massive datasets without eagerly building the entire JSON tree in memory.
+I built Spud on a ThinkPad X201 running Arch Linux. On that same laptop, Spud opened a **3 GB JSON file in 8 seconds**. On Asahi Linux, opening a 3 GB file took **3.18 seconds**.
 
-**Tested with a 50GB JSON file.**
+I also opened and read a **50 GB JSON file** on the X201 without Spud crashing.
 
-I successfully opened and read a 50GB file on a ThinkPad X201 running Arch Linux.
-
-That's an old machine handling a seriously massive file. Not bad for a little potato.
+How did that little potato handle 50 GB? Spud memory-maps the file, so the operating system loads pages into RAM as needed. Spud uses memory for indexing and display, but it never needs to allocate another 50 GB for a copy of the file.
 
 ### 🧠 Under the Hood
 
